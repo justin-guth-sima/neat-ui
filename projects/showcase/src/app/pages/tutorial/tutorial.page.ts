@@ -6,7 +6,7 @@ import { NeatCodeBlock } from '@sima/neat-ui/code-block';
 import kit from '../../../../../neat-ui/package.json';
 import type { DocsTutorialFile } from '../../docs/model';
 import { TUTORIAL_FILES } from '../../docs/generated/tutorial';
-import { STYLES } from '../getting-started.page';
+import { ICON_ASSETS, ICON_LINK, STYLES } from '../getting-started.page';
 
 /*
  * The steps' commands, exported for the page's spec. The steps' files are real files under
@@ -147,6 +147,17 @@ export const filesOf = (step: string): readonly DocsTutorialFile[] => TUTORIAL_F
             </p>
             <neat-code-block [code]="styles" overflow="scroll" copy="styles entry" />
             <p>
+              It brings the browser tab's icon too, the SiMa.ai mark. In the same
+              <code neatCode>"build"</code>, add it to <code neatCode>"assets"</code>:
+            </p>
+            <neat-code-block [code]="iconAssets" overflow="scroll" copy="assets entry" />
+            <p>
+              In <code neatCode>src/index.html</code>, replace the line with
+              <code neatCode>rel="icon"</code> by this one, and delete
+              <code neatCode>public/favicon.ico</code>, Angular's icon:
+            </p>
+            <neat-code-block [code]="iconLink" overflow="scroll" copy="icon link" />
+            <p>
               Then tell the app about the kit, in <code neatCode>src/app/app.config.ts</code>:
               <code neatCode>provideNeatUi()</code> sets up the kit, and
               <code neatCode>provideNeatTitles</code> names the browser tab after the app.
@@ -283,6 +294,8 @@ export class TutorialPage {
   protected readonly downloadKit = DOWNLOAD_KIT;
   protected readonly installKit = INSTALL_KIT;
   protected readonly styles = STYLES;
+  protected readonly iconAssets = ICON_ASSETS;
+  protected readonly iconLink = ICON_LINK;
   protected readonly generatePages = GENERATE_PAGES;
   protected readonly picture = pictureOf;
   protected readonly filesOf = filesOf;

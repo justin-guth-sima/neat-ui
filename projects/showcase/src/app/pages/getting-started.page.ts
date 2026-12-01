@@ -7,7 +7,8 @@ import { GROUPS } from '../docs/topics';
 
 /*
  * The steps' code, exported for the page's spec, which holds it to the kit as it is: the tarball's
- * name, the stylesheet's export, and each part imported from the entry that exports it.
+ * name, the stylesheet's export, the favicon the package ships, and each part imported from the
+ * entry that exports it.
  */
 
 /** Step 1: the vendored tarball, as the kit's README has apps install it. */
@@ -26,7 +27,16 @@ export const appConfig: ApplicationConfig = {
 /** Step 3: the kit's stylesheet in the build's styles, before the app's own. */
 export const STYLES = `"styles": ["@sima/neat-ui/styles/neat-ui.css", "src/styles.css"]`;
 
-/** Step 4: the root component, the app in the shell and the toast host beside it. */
+/** Step 4, in `angular.json`: the build's assets, the app's own and the kit's favicon. */
+export const ICON_ASSETS = `"assets": [
+  { "glob": "**/*", "input": "public" },
+  { "glob": "favicon.svg", "input": "node_modules/@sima/neat-ui/assets" }
+]`;
+
+/** Step 4, in `index.html`: the link to the kit's favicon, in place of Angular's. */
+export const ICON_LINK = `<link rel="icon" type="image/svg+xml" href="favicon.svg" />`;
+
+/** Step 5: the root component, the app in the shell and the toast host beside it. */
 export const APP_COMPONENT = `import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { NeatNavItem, NeatShell } from '@sima/neat-ui';
@@ -58,7 +68,7 @@ const NEXT = GROUPS.map((group) => ({
 
 /**
  * How an app starts on the kit, the page the showcase opens on: the package, the providers, the
- * stylesheet and the shell, a note for coding agents, and the way on to the docs. A page of the
+ * stylesheet, the favicon and the shell, a note for coding agents, and the way on to the docs. A page of the
  * showcase's own, in no group: Getting started's Quick start, beside its Tutorial.
  */
 @Component({
@@ -69,7 +79,7 @@ const NEXT = GROUPS.map((group) => ({
     <neat-page>
       <div class="guide" neatProse>
         <p class="lead">
-          An Angular app on <code neatCode>&#64;sima/neat-ui</code> in four steps. The kit is a
+          An Angular app on <code neatCode>&#64;sima/neat-ui</code> in five steps. The kit is a
           tarball that each app keeps in its repository, so a build never needs the kit's checkout.
           New to Angular or Node.js? The <a routerLink="/getting-started/tutorial">Tutorial</a>
           builds a first app step by step.
@@ -102,6 +112,20 @@ const NEXT = GROUPS.map((group) => ({
               use, so the app needs no Tailwind.
             </p>
             <neat-code-block [code]="styles" overflow="scroll" copy="styles entry" />
+          </li>
+          <li>
+            <h2>Use the kit's icon</h2>
+            <p>
+              The browser tab shows the SiMa.ai mark, which the package ships. In
+              <code neatCode>angular.json</code>, the build's assets copy it beside the app's own
+              files:
+            </p>
+            <neat-code-block [code]="iconAssets" overflow="scroll" copy="assets entry" />
+            <p>
+              In <code neatCode>src/index.html</code>, this link takes the place of Angular's, and
+              the app's <code neatCode>public/favicon.ico</code> goes:
+            </p>
+            <neat-code-block [code]="iconLink" overflow="scroll" copy="icon link" />
           </li>
           <li>
             <h2>Put the app in the shell</h2>
@@ -144,6 +168,8 @@ export class GettingStartedPage {
   protected readonly install = INSTALL;
   protected readonly appConfig = APP_CONFIG;
   protected readonly styles = STYLES;
+  protected readonly iconAssets = ICON_ASSETS;
+  protected readonly iconLink = ICON_LINK;
   protected readonly appComponent = APP_COMPONENT;
   protected readonly next = NEXT;
 }

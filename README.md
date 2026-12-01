@@ -500,7 +500,22 @@ The kit ships as a tarball that each app keeps in its repository. In your Angula
    "styles": ["@sima/neat-ui/styles/neat-ui.css", "src/styles.css"]
    ```
 
-4. Put your pages in the shell, with the toast host beside it:
+4. Give the browser tab the kit's icon, the SiMa.ai mark: copy it in `angular.json`'s assets,
+
+   ```json
+   "assets": [
+     { "glob": "**/*", "input": "public" },
+     { "glob": "favicon.svg", "input": "node_modules/@sima/neat-ui/assets" }
+   ]
+   ```
+
+   link it in `src/index.html` in place of Angular's icon, and delete `public/favicon.ico`:
+
+   ```html
+   <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+   ```
+
+5. Put your pages in the shell, with the toast host beside it:
 
    ```ts
    import { Component } from '@angular/core';

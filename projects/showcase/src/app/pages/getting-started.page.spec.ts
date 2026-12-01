@@ -12,6 +12,7 @@ import {
 import { NeatToastHost } from '@sima/neat-ui/toast';
 import { signal } from '@angular/core';
 import kit from '../../../../neat-ui/package.json' with { type: 'json' };
+import kitPackaging from '../../../../neat-ui/ng-package.json' with { type: 'json' };
 import readme from '../../../../neat-ui/README.md' with { loader: 'text' };
 import repositoryReadme from '../../../../../README.md' with { loader: 'text' };
 import { KIT_ENTRIES } from '../docs/docs.testing';
@@ -19,6 +20,8 @@ import {
   APP_COMPONENT,
   APP_CONFIG,
   GettingStartedPage,
+  ICON_ASSETS,
+  ICON_LINK,
   INSTALL,
   STYLES,
 } from './getting-started.page';
@@ -55,7 +58,7 @@ describe('GettingStartedPage', () => {
     return harness.routeNativeElement as HTMLElement;
   }
 
-  it('renders the four steps in order, each with its code and a copy button', async () => {
+  it('renders the five steps in order, each with its code and a copy button', async () => {
     const page = await open();
     const steps = Array.from(page.querySelectorAll('ol.steps > li'));
 
@@ -63,15 +66,17 @@ describe('GettingStartedPage', () => {
       'Add the package',
       'Provide the kit',
       'Import the stylesheet',
+      "Use the kit's icon",
       'Put the app in the shell',
     ]);
-    expect(steps.map((step) => step.querySelector('pre')?.textContent)).toEqual([
-      INSTALL,
-      APP_CONFIG,
-      STYLES,
-      APP_COMPONENT,
-    ]);
-    for (const step of steps) expect(step.querySelector('neat-copy-button')).not.toBeNull();
+    expect(
+      steps.map((step) => Array.from(step.querySelectorAll('pre'), (pre) => pre.textContent)),
+    ).toEqual([[INSTALL], [APP_CONFIG], [STYLES], [ICON_ASSETS, ICON_LINK], [APP_COMPONENT]]);
+    for (const step of steps) {
+      expect(step.querySelectorAll('neat-copy-button')).toHaveLength(
+        step.querySelectorAll('pre').length,
+      );
+    }
   });
 
   it('points coding agents at the README’s rules for an app, and AGENTS.md for the kit itself', async () => {
@@ -131,6 +136,20 @@ describe('GettingStartedPage', () => {
     expect(Object.keys(kit.exports)).toContain(`./${path}`);
   });
 
+  it('copies the favicon the package ships, and links the file it copies', () => {
+    const entry = /\{ "glob": "([^"]+)", "input": "node_modules\/@sima\/neat-ui\/([^"]+)" \}/.exec(
+      ICON_ASSETS,
+    );
+    const shipped = kitPackaging.assets.find(
+      (asset) => typeof asset === 'object' && asset.output === entry?.[2],
+    );
+
+    expect(entry?.[1]).toBe('favicon.svg');
+    expect(shipped).toEqual(expect.objectContaining({ glob: entry?.[1] }));
+    expect(ICON_LINK).toContain(`href="${entry?.[1]}"`);
+    expect(JSON.parse(`{${ICON_ASSETS}}`).assets[0]).toEqual({ glob: '**/*', input: 'public' });
+  });
+
   it('imports the providers, the shell and the toast host from their entries', () => {
     const parts: [string, unknown, string][] = [
       ['provideNeatUi', provideNeatUi, '@sima/neat-ui'],
@@ -160,14 +179,14 @@ describe('GettingStartedPage', () => {
     }
   });
 
-  // The repository README's quick start is these four steps, indented under its numbered list.
+  // The repository README's quick start is these five steps, indented under its numbered list.
   it('has the same snippets as the repository README’s quick start', () => {
     const indented = (snippet: string) =>
       snippet
         .split('\n')
         .map((line) => (line ? `   ${line}` : line))
         .join('\n');
-    for (const snippet of [INSTALL, APP_CONFIG, STYLES, APP_COMPONENT]) {
+    for (const snippet of [INSTALL, APP_CONFIG, STYLES, ICON_ASSETS, ICON_LINK, APP_COMPONENT]) {
       expect(repositoryReadme).toContain(indented(snippet));
     }
   });

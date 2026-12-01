@@ -407,8 +407,8 @@ CONTRIBUTING.md's release steps say.
 - **The rail has four items: Getting started, Theme, Layout and Components.** Getting started is
   the showcase's own, in no group, with two sub-pages in the rail: the Quick start
   (`/getting-started`, `pages/getting-started.page.ts`), how an app starts on the kit, its snippets
-  held to the kit by its spec (the tarball's name, the stylesheet's export, each part imported from
-  its entry), and its note for coding agents held to the package README's rules for an app; and
+  held to the kit by its spec (the tarball's name, the stylesheet's export, the favicon the
+  package ships, each part imported from its entry), and its note for coding agents held to the package README's rules for an app; and
   the Tutorial (`/getting-started/tutorial`, `pages/tutorial/`), for someone following by hand,
   from installing Node.js to a small streams app, each step ending with a picture of what it shows
   (`public/tutorial/<step>.webp`). The tutorial's code is real files, a folder per step under
@@ -558,7 +558,7 @@ CONTRIBUTING.md's release steps say.
   between its two markers, from `topics.ts` (a group's own topics or each category as a section,
   Charts, Diagram and Video first, `LEAD`, then the rest in rail order) and the `@gallery` examples, each picture light and dark in a `<picture>` and linked to
   its topic's docs page. `npm run test:tools` fails when it is stale or a pick has no picture. The
-  README's quick start repeats the Getting started page's four snippets, and that page's spec
+  README's quick start repeats the Getting started page's snippets, and that page's spec
   holds them to it.
 - **Links stay whole:** `tools/markdown-links.mjs`, in `npm run test:tools`, fails a relative link
   or picture in README.md, CONTRIBUTING.md, AGENTS.md or `docs/` that names no file, or an
@@ -1781,6 +1781,11 @@ and helm (Spartan's styled layer, generated into the repo). Apps see neither.
 - **Apps need no Tailwind.** The kit ships its compiled stylesheet (`styles/neat-ui.css`), which
   contains exactly the utilities the kit's sources use; utility classes in app templates are not
   part of the kit's API.
+- **The favicon is the kit's.** The package ships `assets/favicon.svg`, the SiMa.ai mark as the
+  shell's logo draws it, without the ™ (the logo's spec holds the two to the same shapes), and an
+  app copies it in its build's assets and links it in its `index.html` (Getting started's fourth
+  step); `npm run check:dist` fails a package without it. Why: the browser tab is part of the look
+  every app shares, and Angular's own icon stayed in every app while each was left to replace it.
 - **Long-form text is styled by the kit stylesheet, under `neatProse`.** `lib/prose/prose.css` is a
   stylesheet of the kit's own that the compiled stylesheet imports, not a component's: the text it
   styles is the app's (another template's, or `[innerHTML]`), which encapsulated styles cannot
@@ -1917,7 +1922,8 @@ No hex, `rgb()`, `rgba()`, `hsl()` or `hsla()` anywhere else, in CSS, TypeScript
 Why: the palette is fixed and lives in the theme so both themes stay coherent. Stylelint enforces
 this for stylesheets (`npm run lint`). Escape hatch: if you need a color that is not a token, add a
 token in the theme directory through a kit change; never inline the value.
-The only exception: official brand-asset SVGs (the SiMa.ai logo) keep their own `fill` attributes.
+The only exception: official brand-asset SVGs (the SiMa.ai logo, and the favicon made from it) keep
+their own `fill` attributes.
 
 **A component is the containing block of its own absolutely positioned parts.**
 A part positioned `absolute` (a visually hidden label or live region, an overlay, a readout) has a

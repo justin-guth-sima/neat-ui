@@ -1,7 +1,8 @@
 // `npm run check:dist`: fails when dist/neat-ui would ship a broken package. ng-packagr builds
 // green even when vendored helm code still imports through the `@neat-ui/helm` alias (it treats
 // the alias as an external package, which no app can resolve), and `ng build neat-ui` alone leaves
-// out the compiled stylesheet that styles/neat-ui.css imports. It also cannot tell that the code of
+// out the compiled stylesheet that styles/neat-ui.css imports, and nothing would notice a missing
+// favicon (assets/favicon.svg), which every app's build copies. It also cannot tell that the code of
 // a secondary entry point (video, switch, ...) leaked back into the primary, which would put it in
 // every page's bundle again, that something reached for one of the rendering bench's dev
 // dependencies, which no app installs, that the diagram's bench seam was shipped, or that Shiki or
@@ -205,6 +206,9 @@ export function findProblems(dist) {
   if (!existsSync(compiledStylesheet)) {
     problems.push(`${compiledStylesheet} is missing; build with \`npm run build\`, not ng build`);
   }
+  // The browser tab's icon, which every app's angular.json copies from the package (Getting started).
+  const favicon = join(dist, 'assets', 'favicon.svg');
+  if (!existsSync(favicon)) problems.push(`${favicon} is missing`);
 
   const fesm = (name) => join(dist, 'fesm2022', `sima-neat-ui${name ? `-${name}` : ''}.mjs`);
   const primary = fesm('');
@@ -271,6 +275,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(1);
   }
   console.log(
-    'dist/neat-ui: every entry point built, no secondary entry code in the primary, no helm alias, dev-only imports, bench seam or static Shiki, compiled stylesheet present.',
+    'dist/neat-ui: every entry point built, no secondary entry code in the primary, no helm alias, dev-only imports, bench seam or static Shiki, compiled stylesheet and favicon present.',
   );
 }

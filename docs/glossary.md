@@ -97,6 +97,7 @@ wins over a name of our own.
 | live badge        | a pill on a picture that says whether it is live, led by the live dot, or what shows instead | `neat-live-badge`, `NeatLiveBadge`         | live indicator, live label             |
 | swatch            | a small square of a color beside a label                                                     | `NeatSwatch`, `NeatSeriesSwatch`           | color chip                             |
 | icon              | a glyph of the kit's set, by name                                                            | `neat-icon`, `NeatIcon`                    |                                        |
+| favicon           | the browser tab's icon, the SiMa.ai mark the package ships                                   | `assets/favicon.svg`                       | tab icon, site icon                    |
 
 The kit has three kinds of notes, each for one job: a **callout** says something about the page or
 a task, with a heading; a **note** is a quiet remark beside what it is about; an **error note** says

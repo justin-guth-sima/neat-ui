@@ -9,6 +9,7 @@ import { DEV_ONLY, findProblems, SEAM_NAMES, SECONDARY_ENTRIES, seamNames } from
 const PRIMARY = 'fesm2022/sima-neat-ui.mjs';
 const SEGMENTED = 'fesm2022/sima-neat-ui-segmented.mjs';
 const STYLESHEET = 'styles/neat-ui.tailwind.css';
+const FAVICON = 'assets/favicon.svg';
 
 const roots = [];
 afterEach(() => {
@@ -38,6 +39,7 @@ const SHIPPABLE = {
     ]),
   ),
   [STYLESHEET]: '.flex{display:flex}\n',
+  [FAVICON]: '<svg xmlns="http://www.w3.org/2000/svg"></svg>\n',
 };
 
 /** The folders beside the primary's `src` that hold an ng-package.json: the kit's secondary entries. */
@@ -97,6 +99,13 @@ test('check-dist fails when the compiled stylesheet is missing', () => {
   const problems = findProblems(distWith(withoutCss));
   assert.equal(problems.length, 1);
   assert.match(problems[0], /neat-ui\.tailwind\.css is missing/);
+});
+
+test('check-dist fails when the favicon is missing', () => {
+  const { [FAVICON]: _icon, ...withoutFavicon } = SHIPPABLE;
+  const problems = findProblems(distWith(withoutFavicon));
+  assert.equal(problems.length, 1);
+  assert.match(problems[0], /assets\/favicon\.svg is missing/);
 });
 
 test('check-dist fails when any file references the helm alias', () => {

@@ -57,6 +57,10 @@
               {
                 "glob": "**/*",
                 "input": "projects/showcase/public"
+              },
+              {
+                "glob": "favicon.svg",
+                "input": "projects/neat-ui/src/assets"
               }
             ],
             "styles": [

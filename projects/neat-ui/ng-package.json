@@ -26,6 +26,11 @@
       "input": "src/styles",
       "glob": "neat-ui.css",
       "output": "styles"
+    },
+    {
+      "input": "src/assets",
+      "glob": "favicon.svg",
+      "output": "assets"
     }
   ]
 }
