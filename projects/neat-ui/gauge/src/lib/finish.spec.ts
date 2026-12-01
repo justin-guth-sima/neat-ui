@@ -94,13 +94,13 @@ describe('finishFrame', () => {
       });
     });
 
-    it('keeps the comet 70 of 270 long while it runs', () => {
+    it('keeps the sweep 70 of 270 long while it runs', () => {
       const s = at(800).sweep!;
       expect(s.to - s.from).toBeCloseTo(70 / 270);
       expect(s.opacity).toBe(1);
     });
 
-    it('runs the comet tail into the end, fading, at the tail midpoint', () => {
+    it('runs the sweep tail into the end, fading, at the tail midpoint', () => {
       const s = at(1110).sweep!;
       expect(s.to).toBe(1);
       expect(s.from).toBeCloseTo(1 - 70 / 270 + (70 / 270) * 0.875);

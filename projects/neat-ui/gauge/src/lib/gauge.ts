@@ -54,7 +54,7 @@ export type NeatGaugeResultColor = 'line' | 'primary' | 1 | 2 | 3 | 4 | 5;
 const shown = (value: number | null): number | null =>
   value !== null && Number.isFinite(value) ? value : null;
 
-/** The gauge track: the whole sweep, the same for every gauge. */
+/** The gauge track: the whole turn, the same for every gauge. */
 const TRACK = arcPath(0, 1, ARC_RADIUS);
 /** Where the range's ends stand below the track's ends, in percent of the drawing's width. */
 const END_AT = [0, 1].map((share) => (pointAt(share, ARC_RADIUS).x / GAUGE_VIEW.width) * 100);
@@ -77,9 +77,9 @@ const END_AT = [0, 1].map((share) => (pointAt(share, ARC_RADIUS).x / GAUGE_VIEW.
  * color and the words name the same zone, also for a value past `max`.
  *
  * The value arc and the figure move to a new value with `neatEased`, by `easing`, and follow at
- * once under reduced motion. A first value, and one after none, sweeps up from `min`, as a dial
- * does. The value arc holds a value outside the range to it; the figure and the words say the
- * value itself. With no value, or one that is no finite number, there is no value arc and the
+ * once under reduced motion. A first value, and one after none, rises from `min`, as a dial does.
+ * The value arc holds a value outside the range to it; the figure and the words say the value
+ * itself. With no value, or one that is no finite number, there is no value arc and the
  * figure says "–". A range with `min` not below `max` draws no value arc, and says so once in dev
  * mode.
  *
@@ -87,9 +87,10 @@ const END_AT = [0, 1].map((share) => (pointAt(share, ARC_RADIUS).x / GAUGE_VIEW.
  * `result` once the measurement ends, and the gauge's result phase begins. The value arc drains
  * to `min` from where it stood, the figure eases to the result, `resultLabel` ("avg.") appears
  * above it, and a closing motion, `finish`, marks it: `thin-lap` by default, one of
- * `NEAT_GAUGE_FINISHES`. Some motions send a sweep round the gauge track and show the figure in
- * `resultColor`. `value` moves nothing while the result shows; `result` back to null measures
- * again. Under reduced motion the result shows its end state at once.
+ * `NEAT_GAUGE_FINISHES`. `lap` and `thin-lap` send a sweep, a bright arc, once around the gauge
+ * track, and every motion but `settle` shows the figure in `resultColor`. `value` moves nothing
+ * while the result shows; `result` back to null measures again. Under reduced motion the result
+ * shows its end state at once.
  *
  * ```html
  * <neat-gauge label="Reply speed" [value]="speed()" [result]="average()" resultLabel="avg."
@@ -260,7 +261,7 @@ export class NeatGauge {
    * until the gauge measures again.
    */
   protected readonly phase = signal(false);
-  /** Where a value sweeps up from: `min`, while there is a range. */
+  /** Where a value rises from: `min`, while there is a range. */
   private readonly floor = computed(() => (this.range() ? this.min() : null));
   /**
    * Whether the gauge is in its result phase or entering it: decided on the given result as well,
@@ -282,8 +283,8 @@ export class NeatGauge {
   });
   /**
    * What the value arc and the figure ease to while the gauge measures: none, then `min`, then
-   * the value (`stage`), so a value sweeps up from `min`. Without a range there is nothing to
-   * sweep up from, and the value shows at once.
+   * the value (`stage`), so a value rises from `min`. Without a range there is nothing to rise
+   * from, and the value shows at once.
    */
   private readonly measuring = computed(() => {
     const value = this.measured();

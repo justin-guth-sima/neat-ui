@@ -39,7 +39,7 @@ describe('the gauge arc', () => {
     expect(arcPath(-1, 2, ARC_RADIUS)).toBe(arcPath(0, 1, ARC_RADIUS));
   });
 
-  it('places a value along the sweep, 0 at min and 1 at max, held to the range', () => {
+  it('places a value along the gauge track, 0 at min and 1 at max, held to the range', () => {
     expect(gaugeShare(30, 0, 60)).toBe(0.5);
     expect(gaugeShare(85, 0, 110)).toBeCloseTo(85 / 110);
     expect(gaugeShare(-5, 10, 20)).toBe(0);

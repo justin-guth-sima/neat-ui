@@ -160,7 +160,7 @@ export const API: DocsEntry = {
             },
             {
               "kind": "text",
-              "text": ", and follow at once under reduced motion. A first value, and one after none, sweeps up from "
+              "text": ", and follow at once under reduced motion. A first value, and one after none, rises from "
             },
             {
               "kind": "code",
@@ -242,7 +242,31 @@ export const API: DocsEntry = {
             },
             {
               "kind": "text",
-              "text": ". Some motions send a sweep round the gauge track and show the figure in "
+              "text": ". "
+            },
+            {
+              "kind": "code",
+              "text": "lap"
+            },
+            {
+              "kind": "text",
+              "text": " and "
+            },
+            {
+              "kind": "code",
+              "text": "thin-lap"
+            },
+            {
+              "kind": "text",
+              "text": " send a sweep, a bright arc, once around the gauge track, and every motion but "
+            },
+            {
+              "kind": "code",
+              "text": "settle"
+            },
+            {
+              "kind": "text",
+              "text": " shows the figure in "
             },
             {
               "kind": "code",
@@ -698,7 +722,7 @@ export const API: DocsEntry = {
             },
             {
               "kind": "text",
-              "text": " also thins the track and enlarges the reading in the result color; "
+              "text": " also thins the track, enlarges the figure with its unit and shows the figure in the result color; "
             },
             {
               "kind": "code",
@@ -706,7 +730,7 @@ export const API: DocsEntry = {
             },
             {
               "kind": "text",
-              "text": " drains the arc faster and sends one bright sweep round the track into the reading's pop; "
+              "text": " drains the arc faster and sends one bright sweep around the track into a pop of the figure with its unit; "
             },
             {
               "kind": "code",

@@ -141,9 +141,12 @@ kit's bubble, `NeatBubble`: the code and the docs call it "helm's bubble" or "th
 | run            | a stretch of a label timeline where one label held                                                        | `NeatLabelRun`             | segment, span        |
 | sparkline      | a small chart without axes, inline with text                                                              | `neat-sparkline`           | mini chart           |
 | gauge          | a live value within a range, drawn as a ¾ arc with the figure inside                                      | `neat-gauge`, `NeatGauge`  | dial, speedometer    |
-| gauge track    | the gauge's whole range, the thick arc behind the value arc                                               | `--neat-gauge-track`       | background arc       |
+| gauge track    | the gauge's whole range, a thick arc that turns 270° behind the value arc                                 | `--neat-gauge-track`       | background arc       |
 | value arc      | the stretch of the gauge track the value covers, from `min` to the value                                  |                            | fill, progress arc   |
 | zone           | a stretch of a gauge's range, warning or danger, whose color the value arc takes while the value is in it | `NeatGaugeZones`           | band, threshold band |
+| result phase   | a gauge showing a measurement's result: the value arc drained to `min`, the result under its label        | `result`, `resultLabel`    | final value, summary |
+| closing motion | how a gauge's result phase begins (`finish`): one of four motions, `settle` to `thin-lap`                 | `NeatGaugeFinish`          | outro, end animation |
+| sweep          | the bright arc a closing motion runs once around the gauge track, in `resultColor`                        | its color: `resultColor`   | highlight            |
 
 ## Diagram
 

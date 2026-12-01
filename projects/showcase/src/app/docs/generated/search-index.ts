@@ -7066,6 +7066,13 @@ const CHUNK_2: readonly DocsSearchEntry[] = [
   },
   {
     "kind": "example",
+    "name": "Measurement",
+    "topic": "gauge",
+    "id": "measurement",
+    "text": "A reply's speed, measured while the model writes and then shown as a result."
+  },
+  {
+    "kind": "example",
     "name": "Core load",
     "topic": "heatmap",
     "id": "core-load",
@@ -7322,17 +7329,17 @@ const CHUNK_2: readonly DocsSearchEntry[] = [
     "topic": "number-field",
     "id": "steps-and-a-unit",
     "text": "A frame rate stepped by 5 down to 1, with its unit inside the field and its heading as its only visible name."
-  },
+  }
+];
+
+const CHUNK_3: readonly DocsSearchEntry[] = [
   {
     "kind": "example",
     "name": "Widths",
     "topic": "number-field",
     "id": "widths",
     "text": "By default a number field fills its container, as every field does: its box takes the room its label leaves, the number and its unit in the…"
-  }
-];
-
-const CHUNK_3: readonly DocsSearchEntry[] = [
+  },
   {
     "kind": "example",
     "name": "Overview",

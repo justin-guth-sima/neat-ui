@@ -193,6 +193,155 @@ export const TEMPERATURE_ZONES = { warning: 85, danger: 100 } as const;
 
 </details>
 
+### Measurement
+
+A reply's speed, measured while the model writes and then shown as a result. While the reply streams, the gauge shows the current speed, four readings a second. Once it ends, the app sets `result` to the reply's average and the result phase begins. The value arc drains to `min`, the figure eases to the average under "avg.", and a closing motion marks it.
+
+Pick a closing motion, then press Measure again to see it.
+
+<picture>
+<source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="../images/gauge/measurement.dark.webp">
+<source media="(prefers-reduced-motion: reduce)" srcset="../images/gauge/measurement.light.webp">
+<source media="(prefers-color-scheme: dark)" srcset="../images/gauge/measurement.dark.animated.webp">
+<img src="../images/gauge/measurement.light.animated.webp" alt="Gauge: Measurement" width="351">
+</picture>
+
+<details>
+<summary>Code</summary>
+
+`3-measurement.example.ts`
+
+```ts
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { NeatButton } from '@sima/neat-ui';
+import { NeatChartCard } from '@sima/neat-ui/charts';
+import { NEAT_GAUGE_FINISHES, NeatGauge, type NeatGaugeFinish } from '@sima/neat-ui/gauge';
+import { NeatSegmented, type NeatSegmentedOption } from '@sima/neat-ui/segmented';
+import { MEASURED_AVERAGE, MEASURED_SPEEDS, READING_MS } from './measurement-data';
+
+const NAMES: Record<NeatGaugeFinish, string> = {
+  settle: 'Settle',
+  thin: 'Thin',
+  lap: 'Lap',
+  'thin-lap': 'Thin lap',
+};
+
+const FINISHES: NeatSegmentedOption<NeatGaugeFinish>[] = NEAT_GAUGE_FINISHES.map((finish) => ({
+  value: finish,
+  label: NAMES[finish],
+}));
+
+@Component({
+  selector: 'app-measurement',
+  imports: [NeatButton, NeatChartCard, NeatGauge, NeatSegmented],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  templateUrl: './3-measurement.example.html',
+  styleUrl: './measurement.example.css',
+})
+export class Measurement {
+  protected readonly finishes = FINISHES;
+  protected readonly finish = signal<NeatGaugeFinish>('thin-lap');
+  /** The current speed while the reply streams. */
+  protected readonly speed = signal<number | null>(null);
+  /** The reply's average once it has ended, null while it streams. */
+  protected readonly average = signal<number | null>(null);
+  private timer: ReturnType<typeof setInterval> | undefined;
+
+  constructor() {
+    this.measure();
+    inject(DestroyRef).onDestroy(() => clearInterval(this.timer));
+  }
+
+  /** Streams the made-up reply from its start: a reading every `READING_MS`, then its average. */
+  protected measure(): void {
+    clearInterval(this.timer);
+    let reading = 0;
+    this.average.set(null);
+    this.speed.set(MEASURED_SPEEDS[reading]);
+    this.timer = setInterval(() => {
+      if (++reading < MEASURED_SPEEDS.length) {
+        this.speed.set(MEASURED_SPEEDS[reading]);
+        return;
+      }
+      clearInterval(this.timer);
+      this.average.set(MEASURED_AVERAGE);
+    }, READING_MS);
+  }
+}
+```
+
+`3-measurement.example.html`
+
+```html
+<div class="measurement">
+  <neat-chart-card
+    heading="Reply speed"
+    [caption]="average() === null ? 'While the model writes' : 'Over the whole reply'"
+  >
+    <neat-gauge
+      label="Reply speed"
+      [value]="speed()"
+      [result]="average()"
+      resultLabel="avg."
+      [finish]="finish()"
+      [max]="40"
+      unit="tokens/s"
+      [digits]="1"
+    />
+  </neat-chart-card>
+  <div class="showcase-row">
+    <neat-segmented label="Closing motion" [options]="finishes" [(value)]="finish" />
+    <button
+      neatButton
+      type="button"
+      variant="outlined"
+      size="small"
+      class="again"
+      (click)="measure()"
+    >
+      Measure again
+    </button>
+  </div>
+</div>
+```
+
+`measurement-data.ts`
+
+```ts
+/**
+ * A made-up reply's current speed in tokens per second, a reading every `READING_MS`: it climbs as
+ * the reply gets going and wanders around 24 for the 4 s the reply takes.
+ */
+export const MEASURED_SPEEDS: readonly number[] = [
+  6.4, 14.8, 20.5, 23.1, 24.6, 23.8, 25.2, 24.1, 22.7, 23.9, 25.6, 24.8, 23.2, 24.4, 25.1, 24.0,
+];
+
+/** How often the made-up reply's current speed is read, in ms. */
+export const READING_MS = 250;
+
+/** The reply's average speed, which an app gets once the reply ends: here, the readings' mean. */
+export const MEASURED_AVERAGE =
+  MEASURED_SPEEDS.reduce((sum, speed) => sum + speed, 0) / MEASURED_SPEEDS.length;
+```
+
+`measurement.example.css`
+
+```css
+/* The card as wide as a column of a dashboard's grid, the controls under it. */
+.measurement {
+  display: grid;
+  gap: var(--neat-space-4);
+  justify-items: start;
+}
+
+neat-chart-card {
+  width: 16rem;
+  max-width: 100%;
+}
+```
+
+</details>
+
 ## API
 
 ### `NeatGauge`
@@ -201,9 +350,9 @@ Component from `@sima/neat-ui/gauge`, selector `neat-gauge`.
 
 The gauge track, thick and round-capped, turns from the bottom left clockwise to the bottom right, and the value arc covers it from the start to the value. The figure and its unit stand inside, and `min` and `max` below the track's ends. With `zones`, the value arc takes the color of the zone it has reached: the threshold lines' colors (`--neat-line-warning`, then `--neat-line-danger`) from where each zone starts, `--neat-line` below. The thresholds are not drawn ahead of the value. The color follows the arc as it eases, turning where its end crosses a threshold, while the words say the new value's zone at once; once the arc has settled, its color and the words name the same zone, also for a value past `max`.
 
-The value arc and the figure move to a new value with [`neatEased`](../components/motion.md#neateased), by `easing`, and follow at once under reduced motion. A first value, and one after none, sweeps up from `min`, as a dial does. The value arc holds a value outside the range to it; the figure and the words say the value itself. With no value, or one that is no finite number, there is no value arc and the figure says "–". A range with `min` not below `max` draws no value arc, and says so once in dev mode.
+The value arc and the figure move to a new value with [`neatEased`](../components/motion.md#neateased), by `easing`, and follow at once under reduced motion. A first value, and one after none, rises from `min`, as a dial does. The value arc holds a value outside the range to it; the figure and the words say the value itself. With no value, or one that is no finite number, there is no value arc and the figure says "–". A range with `min` not below `max` draws no value arc, and says so once in dev mode.
 
-A gauge that measures something with an end, such as a reply's speed, shows its result: set `result` once the measurement ends, and the gauge's result phase begins. The value arc drains to `min` from where it stood, the figure eases to the result, `resultLabel` ("avg.") appears above it, and a closing motion, `finish`, marks it: `thin-lap` by default, one of [`NEAT_GAUGE_FINISHES`](../components/gauge.md#neat_gauge_finishes). Some motions send a sweep round the gauge track and show the figure in `resultColor`. `value` moves nothing while the result shows; `result` back to null measures again. Under reduced motion the result shows its end state at once.
+A gauge that measures something with an end, such as a reply's speed, shows its result: set `result` once the measurement ends, and the gauge's result phase begins. The value arc drains to `min` from where it stood, the figure eases to the result, `resultLabel` ("avg.") appears above it, and a closing motion, `finish`, marks it: `thin-lap` by default, one of [`NEAT_GAUGE_FINISHES`](../components/gauge.md#neat_gauge_finishes). `lap` and `thin-lap` send a sweep, a bright arc, once around the gauge track, and every motion but `settle` shows the figure in `resultColor`. `value` moves nothing while the result shows; `result` back to null measures again. Under reduced motion the result shows its end state at once.
 
 ```html
 <neat-gauge label="Reply speed" [value]="speed()" [result]="average()" resultLabel="avg."
@@ -292,7 +441,7 @@ Where a gauge's zones start, each a value from which its zone runs up to `max`: 
 
 Type from `@sima/neat-ui/gauge`.
 
-How a gauge marks its result once the measurement ends. `settle` drains the arc and shows the label; `thin` also thins the track and enlarges the reading in the result color; `lap` drains the arc faster and sends one bright sweep round the track into the reading's pop; `thin-lap` thins the track while it does that.
+How a gauge marks its result once the measurement ends. `settle` drains the arc and shows the label; `thin` also thins the track, enlarges the figure with its unit and shows the figure in the result color; `lap` drains the arc faster and sends one bright sweep around the track into a pop of the figure with its unit; `thin-lap` thins the track while it does that.
 
 ```ts
 type NeatGaugeFinish = 'settle' | 'thin' | 'lap' | 'thin-lap'

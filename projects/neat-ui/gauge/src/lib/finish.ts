@@ -8,9 +8,9 @@ import { NEAT_EASINGS } from '@sima/neat-ui';
 
 /**
  * How a gauge marks its result once the measurement ends. `settle` drains the arc and shows the
- * label; `thin` also thins the track and enlarges the reading in the result color; `lap` drains
- * the arc faster and sends one bright sweep round the track into the reading's pop; `thin-lap`
- * thins the track while it does that.
+ * label; `thin` also thins the track, enlarges the figure with its unit and shows the figure in the
+ * result color; `lap` drains the arc faster and sends one bright sweep around the track into a pop
+ * of the figure with its unit; `thin-lap` thins the track while it does that.
  */
 export type NeatGaugeFinish = 'settle' | 'thin' | 'lap' | 'thin-lap';
 
@@ -34,13 +34,13 @@ export const OUTER_RADIUS = 87;
 
 /** What the gauge shows `ms` after the result came, for a value arc that stood at `from`. */
 export interface FinishFrame {
-  /** The value arc's end, a share of the sweep (0 = min). */
+  /** The value arc's end, a share of the gauge track (0 = min). */
   readonly arc: number;
   /** The track's and the arcs' stroke width, viewBox units. */
   readonly width: number;
   /** Their radius: `OUTER_RADIUS - width / 2`. */
   readonly radius: number;
-  /** The bright sweep, shares of the sweep, or null while there is none. */
+  /** The sweep's ends, shares of the gauge track, or null while there is none. */
   readonly sweep: { readonly from: number; readonly to: number; readonly opacity: number } | null;
   /** The reading's scale. */
   readonly scale: number;
@@ -56,9 +56,9 @@ const easeInOut = NEAT_EASINGS['ease-in-out'];
 const easeOut = NEAT_EASINGS['ease-out'];
 const square = (t: number): number => t * t;
 
-/** The comet's length, as a share of the sweep (70 of 270 degrees). */
-const COMET = 70 / 270;
-/** How long the comet's tail takes to run into the end after the head has landed. */
+/** The sweep's length, as a share of the gauge track (70 of 270 degrees). */
+const SWEEP_LENGTH = 70 / 270;
+/** How long the sweep's tail takes to run into the end after its head has landed. */
 const TAIL_MS = 180;
 /** How long the reading's pop takes, and how early it starts before the sweep ends. */
 const POP_MS = 450;
@@ -70,7 +70,7 @@ interface Timing {
   readonly drain: number;
   readonly drainCurve: (t: number) => number;
   readonly thin: { readonly start: number; readonly ms: number } | null;
-  /** The sweep's length, null for the motions that have none. */
+  /** How long the sweep takes to run around, null for the motions that have none. */
   readonly lap: number | null;
   /**
    * The reading's growth to 1.1 and when it takes the result color, for the motions without a
@@ -117,17 +117,17 @@ function sweepFrame(
     const speed = Math.min(0.9, ((2 * from) / drain) * length);
     const u = progress(ms, start, length);
     const head = speed * u + (1 - speed) * u * u;
-    return { from: Math.max(0, head - COMET), to: head, opacity: 1 };
+    return { from: Math.max(0, head - SWEEP_LENGTH), to: head, opacity: 1 };
   }
   if (ms > end + TAIL_MS) return null;
   const q = progress(ms, end, TAIL_MS);
-  return { from: 1 - COMET + COMET * easeOut(q), to: 1, opacity: 1 - q };
+  return { from: 1 - SWEEP_LENGTH + SWEEP_LENGTH * easeOut(q), to: 1, opacity: 1 - q };
 }
 
 /**
  * What the gauge shows `ms` after the result came, for a value arc that stood at `from` (a share
- * of the sweep, from 0 to 1: the caller holds it to that, `finishFrame` does not clamp it). `ms`
- * of `Infinity` is the rest state, which reduced motion shows.
+ * of the gauge track, from 0 to 1: the caller holds it to that, `finishFrame` does not clamp it).
+ * `ms` of `Infinity` is the rest state, which reduced motion shows.
  */
 export function finishFrame(finish: NeatGaugeFinish, ms: number, from: number): FinishFrame {
   const t = TIMINGS[finish];

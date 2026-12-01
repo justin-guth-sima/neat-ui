@@ -2,6 +2,7 @@
 import type { DocsExample } from '../../model';
 import { ReplySpeed } from '../../../examples/gauge/1-reply-speed.example';
 import { WithZones } from '../../../examples/gauge/2-with-zones.example';
+import { Measurement } from '../../../examples/gauge/3-measurement.example';
 
 export const EXAMPLES: readonly DocsExample[] = [
   {
@@ -132,6 +133,129 @@ export const EXAMPLES: readonly DocsExample[] = [
         "name": "with-zones.example.css",
         "code": [
           ["comment","/* Gauges side by side, each given its width by the grid. */"],["text","\n.row {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));\n  gap: var(--neat-space-6);\n  max-width: 36rem;\n}\n"]
+        ]
+      }
+    ]
+  },
+  {
+    "id": "measurement",
+    "title": "Measurement",
+    "component": Measurement,
+    "animated": true,
+    "animation": {"seconds":7},
+    "play": [{"action":"click","target":".again"},{"action":"wait","ms":4500}],
+    "hide": ".again",
+    "caption": [
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "A reply's speed, measured while the model writes and then shown as a result. While the reply streams, the gauge shows the current speed, four readings a second. Once it ends, the app sets "
+          },
+          {
+            "kind": "code",
+            "text": "result"
+          },
+          {
+            "kind": "text",
+            "text": " to the reply's average and the result phase begins. The value arc drains to "
+          },
+          {
+            "kind": "code",
+            "text": "min"
+          },
+          {
+            "kind": "text",
+            "text": ", the figure eases to the average under \"avg.\", and a closing motion marks it."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "spans": [
+          {
+            "kind": "text",
+            "text": "Pick a closing motion, then press Measure again to see it."
+          }
+        ]
+      }
+    ],
+    "shows": [
+      "@sima/neat-ui#NeatButton",
+      "@sima/neat-ui/charts#NeatChartCard",
+      "@sima/neat-ui/gauge#NEAT_GAUGE_FINISHES",
+      "@sima/neat-ui/gauge#NeatGauge",
+      "@sima/neat-ui/gauge#NeatGaugeFinish",
+      "@sima/neat-ui/segmented#NeatSegmented",
+      "@sima/neat-ui/segmented#NeatSegmentedOption"
+    ],
+    "files": [
+      {
+        "name": "3-measurement.example.ts",
+        "code": [
+          ["keyword","import"],["text"," { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } "],["keyword","from"],["text"," "],["string","'@angular/core'"],["text",";\n"],
+          ["keyword","import"],["text"," { NeatButton } "],["keyword","from"],["text"," "],["string","'@sima/neat-ui'"],["text",";\n"],
+          ["keyword","import"],["text"," { NeatChartCard } "],["keyword","from"],["text"," "],["string","'@sima/neat-ui/charts'"],["text",";\n"],
+          ["keyword","import"],["text"," { NEAT_GAUGE_FINISHES, NeatGauge, "],["keyword","type"],["text"," NeatGaugeFinish } "],["keyword","from"],["text"," "],["string","'@sima/neat-ui/gauge'"],["text",";\n"],
+          ["keyword","import"],["text"," { NeatSegmented, "],["keyword","type"],["text"," NeatSegmentedOption } "],["keyword","from"],["text"," "],["string","'@sima/neat-ui/segmented'"],["text",";\n"],
+          ["keyword","import"],["text"," { MEASURED_AVERAGE, MEASURED_SPEEDS, READING_MS } "],["keyword","from"],["text"," "],["string","'./measurement-data'"],["text",";\n\n"],
+          ["keyword","const"],["text"," NAMES: Record<NeatGaugeFinish, "],["keyword","string"],["text","> = {\n  settle: "],
+          ["string","'Settle'"],["text",",\n  thin: "],
+          ["string","'Thin'"],["text",",\n  lap: "],
+          ["string","'Lap'"],["text",",\n  "],
+          ["string","'thin-lap'"],["text",": "],["string","'Thin lap'"],["text",",\n};\n\n"],
+          ["keyword","const"],["text"," FINISHES: NeatSegmentedOption<NeatGaugeFinish>[] = NEAT_GAUGE_FINISHES.map((finish) => ({\n  value: finish,\n  label: NAMES[finish],\n}));\n\n@Component({\n  selector: "],
+          ["string","'app-measurement'"],["text",",\n  imports: [NeatButton, NeatChartCard, NeatGauge, NeatSegmented],\n  changeDetection: ChangeDetectionStrategy.OnPush,\n  templateUrl: "],
+          ["string","'./3-measurement.example.html'"],["text",",\n  styleUrl: "],
+          ["string","'./measurement.example.css'"],["text",",\n})\n"],
+          ["keyword","export"],["text"," "],["keyword","class"],["text"," Measurement {\n  "],
+          ["keyword","protected"],["text"," "],["keyword","readonly"],["text"," finishes = FINISHES;\n  "],
+          ["keyword","protected"],["text"," "],["keyword","readonly"],["text"," finish = signal<NeatGaugeFinish>("],["string","'thin-lap'"],["text",");\n  "],
+          ["comment","/** The current speed while the reply streams. */"],["text","\n  "],
+          ["keyword","protected"],["text"," "],["keyword","readonly"],["text"," speed = signal<"],["keyword","number"],["text"," | "],["keyword","null"],["text",">("],["keyword","null"],["text",");\n  "],
+          ["comment","/** The reply's average once it has ended, null while it streams. */"],["text","\n  "],
+          ["keyword","protected"],["text"," "],["keyword","readonly"],["text"," average = signal<"],["keyword","number"],["text"," | "],["keyword","null"],["text",">("],["keyword","null"],["text",");\n  "],
+          ["keyword","private"],["text"," timer: ReturnType<"],["keyword","typeof"],["text"," setInterval> | "],["keyword","undefined"],["text",";\n\n  "],
+          ["keyword","constructor"],["text","() {\n    "],
+          ["keyword","this"],["text",".measure();\n    inject(DestroyRef).onDestroy(() => clearInterval("],
+          ["keyword","this"],["text",".timer));\n  }\n\n  "],
+          ["comment","/** Streams the made-up reply from its start: a reading every `READING_MS`, then its average. */"],["text","\n  "],
+          ["keyword","protected"],["text"," measure(): "],["keyword","void"],["text"," {\n    clearInterval("],
+          ["keyword","this"],["text",".timer);\n    "],
+          ["keyword","let"],["text"," reading = 0;\n    "],
+          ["keyword","this"],["text",".average.set("],["keyword","null"],["text",");\n    "],
+          ["keyword","this"],["text",".speed.set(MEASURED_SPEEDS[reading]);\n    "],
+          ["keyword","this"],["text",".timer = setInterval(() => {\n      "],
+          ["keyword","if"],["text"," (++reading < MEASURED_SPEEDS.length) {\n        "],
+          ["keyword","this"],["text",".speed.set(MEASURED_SPEEDS[reading]);\n        "],
+          ["keyword","return"],["text",";\n      }\n      clearInterval("],
+          ["keyword","this"],["text",".timer);\n      "],
+          ["keyword","this"],["text",".average.set(MEASURED_AVERAGE);\n    }, READING_MS);\n  }\n}\n"]
+        ]
+      },
+      {
+        "name": "3-measurement.example.html",
+        "code": [
+          ["text","<div class=\"measurement\">\n  <neat-chart-card\n    heading=\"Reply speed\"\n    [caption]=\"average() === null ? 'While the model writes' : 'Over the whole reply'\"\n  >\n    <neat-gauge\n      label=\"Reply speed\"\n      [value]=\"speed()\"\n      [result]=\"average()\"\n      resultLabel=\"avg.\"\n      [finish]=\"finish()\"\n      [max]=\"40\"\n      unit=\"tokens/s\"\n      [digits]=\"1\"\n    />\n  </neat-chart-card>\n  <div class=\"showcase-row\">\n    <neat-segmented label=\"Closing motion\" [options]=\"finishes\" [(value)]=\"finish\" />\n    <button\n      neatButton\n      type=\"button\"\n      variant=\"outlined\"\n      size=\"small\"\n      class=\"again\"\n      (click)=\"measure()\"\n    >\n      Measure again\n    </button>\n  </div>\n</div>\n"]
+        ]
+      },
+      {
+        "name": "measurement-data.ts",
+        "code": [
+          ["comment","/**\n * A made-up reply's current speed in tokens per second, a reading every `READING_MS`: it climbs as\n * the reply gets going and wanders around 24 for the 4 s the reply takes.\n */"],
+          ["text","\n"],
+          ["keyword","export"],["text"," "],["keyword","const"],["text"," MEASURED_SPEEDS: "],["keyword","readonly"],["text"," "],["keyword","number"],["text","[] = [\n  6.4, 14.8, 20.5, 23.1, 24.6, 23.8, 25.2, 24.1, 22.7, 23.9, 25.6, 24.8, 23.2, 24.4, 25.1, 24.0,\n];\n\n"],
+          ["comment","/** How often the made-up reply's current speed is read, in ms. */"],["text","\n"],
+          ["keyword","export"],["text"," "],["keyword","const"],["text"," READING_MS = 250;\n\n"],
+          ["comment","/** The reply's average speed, which an app gets once the reply ends: here, the readings' mean. */"],["text","\n"],
+          ["keyword","export"],["text"," "],["keyword","const"],["text"," MEASURED_AVERAGE =\n  MEASURED_SPEEDS.reduce((sum, speed) => sum + speed, 0) / MEASURED_SPEEDS.length;\n"]
+        ]
+      },
+      {
+        "name": "measurement.example.css",
+        "code": [
+          ["comment","/* The card as wide as a column of a dashboard's grid, the controls under it. */"],["text","\n.measurement {\n  display: grid;\n  gap: var(--neat-space-4);\n  justify-items: start;\n}\n\nneat-chart-card {\n  width: 16rem;\n  max-width: 100%;\n}\n"]
         ]
       }
     ]

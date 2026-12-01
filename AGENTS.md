@@ -234,9 +234,11 @@ look happens in one place. Every rule here protects that.
     `level-meter` (`NeatLevelMeter`, a live audio level as a bar of segments), `gauge`
     (`NeatGauge`, `neat-gauge`: a live value within a range as a ¾ arc, the figure and its `unit`
     inside, `min` and `max` below, optional `zones` (`NeatGaugeZones`, where warning and danger
-    start) whose colors the value arc takes, a `meter` named by `label` while it has a valid
-    value and a `group` otherwise; how it is drawn is
-    under "How the gauge is drawn" below), `markdown`
+    start) whose colors the value arc takes, a result phase for a measurement with an end
+    (`result`, the label above it, `resultLabel`, such as "avg.", the closing motion `finish`, a
+    `NeatGaugeFinish` of `NEAT_GAUGE_FINISHES`, and `resultColor`, a `NeatGaugeResultColor`, for
+    the sweep and the figure), a `meter` named by `label` while it has a valid value and a `group`
+    otherwise; how it is drawn is under "How the gauge is drawn" below), `markdown`
     (`NeatMarkdown`, `neat-markdown`: Markdown, as a model writes its replies, drawn in the kit's
     prose with its code block and table look, never as HTML; `streaming` for a text that grows,
     `motion` for how its newest text appears, a `NeatTextMotion` of `NEAT_TEXT_MOTIONS`,
@@ -770,38 +772,84 @@ medium's 6 rem. The app gives the host that height (a grid item its row stretche
 `::ng-deep` to make the plot grow.
 
 **How the gauge is drawn.** `gauge` is a part of the kit's own (Spartan 1.8 has no gauge) and
-imports no d3. One SVG, its viewBox 200 × 162 (`gauge/src/lib/arc.ts`, the one place its geometry
-is stated): the gauge track at radius 80, 14 wide with round caps, swept 270° clockwise from 225°
+imports no d3. One SVG, its viewBox 200 × 162 (`gauge/src/lib/arc.ts`, the one place its geometry is
+stated): the gauge track at radius 80, 14 wide with round caps, turning 270° clockwise from 225°
 (bottom left, 0° up) to 135° (bottom right); the value arc over it from the start to the value's
-share of the sweep. The host fills its width and the dial
-keeps the viewBox's proportions (`aspect-ratio`, bound from the geometry), so the drawing scales
-evenly, its strokes with it, and nothing is stretched. The figure (`NeatEasedNumber`) and its unit
-are HTML over the drawing at the track's center, and the range's ends a row under the track's ends,
-their text in container units of the host's width (`container-type: inline-size`: 17cqw for the
-figure, the unit and the ends no smaller than `--neat-text-xs`), so the host has no width of its
-own in a row or a centered column. Colors: the gauge track `--neat-gauge-track` (the first surface
-step out from the background that shows on the page and a card, with `--neat-line` at 3:1 on it,
-held by the theme spec), the value arc `--neat-line`, or with `zones` the color of the zone it has
-reached. The value arc and the figure ease the value as given, by `easing`; the arc holds it to the
-range for its geometry alone (`gaugeShare`), so its color reads the eased value before that: it
-turns where the arc's end crosses a threshold and never shows a zone the arc has not reached. The
-eased value moves one way between targets and lands on the target, so the color turns once per
-threshold and does not flicker, under reduced motion it follows the target at once, and once the arc
-has settled it names the same zone as the words, also for a zone that starts past `max`. The
-colors are `--neat-line-warning` from the warning start and `--neat-line-danger` from the danger
-start (a `data-zone` on the arc, the CSS the one place that names the tokens; the theme spec holds
-both to 3:1 on the track, the page and a card). No zone is drawn outside the arc: the thresholds are
-not shown ahead of the value, and the words, which follow the target, add ", warning" or
-", danger". What the gauge does with what it cannot draw: no value or one that is no finite number
-gives no value arc and "–"; a value outside the range is held to it on the arc and in
-`aria-valuenow`, while the figure and `aria-valuetext` say it as given; a range with `min` not
-below `max` draws no value arc and is said once per gauge in dev mode (`console.warn`); an empty
-value arc draws no path, since a round cap would draw a dot. ARIA 1.2 requires `aria-valuenow` on
-a `meter`, so the host is one only while it has a value and a range: otherwise it is a `group` named
-by `label`, with no `aria-value*`, and its figure and unit are read as they show, followed by the
-range as the meter's words end ("– tokens/s of 60", visually hidden) while it has one; an end that
-is no finite number shows "–", never "NaN". The range's ends and the "of" in the words take the
-figure's `digits`, so a computed end (0.1 + 0.2) reads as "0.30", not as its floating-point digits.
+share of the gauge track. The host fills its width and the dial keeps the viewBox's proportions
+(`aspect-ratio`, bound from the geometry), so the drawing scales evenly, its strokes with it, and
+nothing is stretched. The figure (`NeatEasedNumber`, given the result while there is one, else the
+value as the arc follows it, so it rises from `min` with the arc and eases to the result while the
+value arc drains) and its unit are HTML over the drawing at the track's center, and the range's ends
+a row under the track's ends, their text in container units of the host's width (`container-type:
+inline-size`: 17cqw for the figure, the unit and the ends no smaller than `--neat-text-xs`), so the
+host has no width of its own in a row or a centered column. Colors: the gauge track
+`--neat-gauge-track` (the first surface step out from the background that shows on the page and a
+card, with `--neat-line` at 3:1 on it, held by the theme spec), the value arc `--neat-line`, or with
+`zones` the color of the zone it has reached. The value arc and the figure ease the value as given,
+by `easing`, and a first value, one after none and the value after a result rise from `min` (the
+value arc and the figure ease to `min` for a render, then to the value), as a dial does; the arc
+holds it to the range for its geometry alone (`gaugeShare`), so its color reads the eased value
+before that: it turns where the arc's end crosses a threshold and never shows a zone the arc has not
+reached. The eased value moves one way between targets and lands on the target, so the color turns
+once per threshold and does not flicker, under reduced motion it follows the target at once, and
+once the arc has settled it names the same zone as the words, also for a zone that starts past
+`max`. The colors are `--neat-line-warning` from the warning start and `--neat-line-danger` from the
+danger start (a `data-zone` on the arc, the CSS the one place that names the tokens; the theme spec
+holds both to 3:1 on the track, the page and a card). No zone is drawn outside the arc: the
+thresholds are not shown ahead of the value, and the words, which follow the target, add ", warning"
+or ", danger". What the gauge does with what it cannot draw: no value or one that is no finite
+number gives no value arc and "–"; a value outside the range is held to it on the arc and in
+`aria-valuenow`, while the figure and `aria-valuetext` say it as given; a range with `min` not below
+`max` draws no value arc and is said once per gauge in dev mode (`console.warn`); an empty value arc
+draws no path, since a round cap would draw a dot. ARIA 1.2 requires `aria-valuenow` on a `meter`,
+so the host is one only while it has a value and a range: otherwise it is a `group` named by
+`label`, with no `aria-value*`, and its figure and unit are read as they show, followed by the range
+as the meter's words end ("– tokens/s of 60", visually hidden) while it has one; an end that is no
+finite number shows "–", never "NaN". The range's ends and the "of" in the words take the figure's
+`digits`, so a computed end (0.1 + 0.2) reads as "0.30", not as its floating-point digits.
+
+**The gauge's result phase.** A gauge that measures something with an end (a reply's speed) shows
+its result: while `result` is a finite number, the gauge is in its result phase. The value arc
+drains to `min` from where it stood, the figure eases to the result, `resultLabel` fades in above
+it (positioned, so it takes no room and the figure never moves), and a closing motion marks the
+moment. `value` moves nothing meanwhile; `result` back to null measures again. The closing motion
+is `finish` (`NeatGaugeFinish`), read when a result comes, so a change applies to the next one.
+`NEAT_GAUGE_FINISHES` lists the four from the quietest:
+
+- `settle` drains the value arc over 700 ms and fades the label in; nothing else moves.
+- `thin` also thins the gauge track from 14 to 3 units, its outer edge staying where it was, and
+  grows the figure and its unit to 1.1 as the figure takes the result color.
+- `lap` drains faster, then runs the sweep once around the gauge track, its head speeding up to the
+  end and its tail running in after it, into a pop of the figure (up past its size and back to
+  1.04), where the figure takes the result color and the label shows.
+- `thin-lap`, the default, does what `lap` does while the gauge track thins, with two
+  differences: its label fades in early, from 200 to 600 ms as `thin`'s does, and its sweep takes
+  470 ms where `lap`'s takes 420.
+
+The motions are a function of time (`gauge/src/lib/finish.ts`: what every part shows a given time
+after the result came, no Angular, no DOM). An engine (`finish-motion.ts`) plays them on the kit's
+frame loop (`ɵFrameLoop`), outside change detection: one frame at a time while something moves,
+none while the page is hidden, and back in view a frame shows the clock's moment. It writes only
+attributes (the paths' `d`, `stroke-width` and `opacity`, the host's `data-result-shown`) and the
+reading's and the label's inline `transform` and `opacity`. The draining value arc is a path of its
+own; the value arc that measures is a new element each time the gauge measures, so it never keeps
+what the motion drew. A new result during the phase plays the motion again from what shows (the
+arc, the track's width, the figure's size, the label), so nothing jumps back. Measuring again
+drops the sweep, the size, the label and the color at once, the gauge track thickens back over
+300 ms from the width it has, and the value rises from `min`. A gauge destroyed mid-motion stops
+its frames.
+
+Colors: `resultColor` (`NeatGaugeResultColor`) is the sweep's color and the figure's once the
+motion colors it (`settle` never does): `line` (the default) is `--neat-line`, or with `zones` the
+color of the zone the result is in; `primary` is `--primary`; 1 to 5 are `--neat-series-1` to `-5`.
+The theme spec holds each to 3:1 on the page, a card and the gauge track in both schemes: the sweep
+is a graphic, and the figure is large text once the gauge is about 140 px wide, where it reaches
+24 px. Series 6 to 8 are left out, below 3:1 on the light page. The label is small text, so it
+stays `--muted-foreground`. The draining value arc keeps the zone color it had when the result
+came. `gauge.css` is the one place that names the tokens, from the host's `data-result-color` and
+`data-result-zone`. Under reduced motion the result phase shows its end state at once and runs no
+frames. The words: while the result shows, the meter's value is the result, with the label after
+the unit ("21.5 tokens/s avg. of 40"), and the zone the result is in.
 
 **How the diagram is drawn.** `diagram` draws diagrams the app places by hand (no automatic
 layout, no editing): the app places every node, the kit routes the edges between them and draws
@@ -1012,10 +1060,11 @@ gives a node's card), `ɵTONE_DOT_COLORS` (the color each tone's dot takes, whic
 `neat-popover` shares with the shell's collapsed-rail menu, and the surface with `neat-bubble`; the
 second is the helm popover's own classes, which the popover's drift spec reads), `ɵBROWSER_CLOCK`,
 its type `ɵFrameClock` and `ɵreducedMotion` (the browser's frame clock and the reduced-motion
-check, which `charts`' label timeline and the `markdown` and `chat` motions share with
-`neatEased`), `ɵFrameLoop` and its host's type `ɵFrameLoopHost` (the motions' frames: one at a time
-while something moves, none while the page is hidden, starting again back in view, which the
-`markdown` text motions and the `chat` picture reading, listening and speaking motions share),
+check, which `charts`' label timeline, the `markdown` and `chat` motions and the `gauge`'s closing
+motion share with `neatEased`), `ɵFrameLoop` and its host's type `ɵFrameLoopHost` (the motions'
+frames: one at a time while something moves, none while the page is hidden, starting again back in
+view, which the `markdown` text motions, the `chat` picture reading, listening and speaking motions
+and the `gauge`'s closing motion share),
 `ɵSEPARATOR_HELM_CLASSES` (helm's own `hlmSeparatorClass`, which the popover's divider shares with
 the rail's and the toolbar's, each merging its own classes over it with `hlm`; the vertical and
 horizontal variants need `data-vertical` or `data-horizontal` on the host, which brain's separator
