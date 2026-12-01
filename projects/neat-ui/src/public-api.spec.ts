@@ -179,6 +179,10 @@ describe('the public API', () => {
     expect(Object.keys(primary)).toEqual(expect.arrayContaining(['NeatBreadcrumbs']));
   });
 
+  it("exports the gauge with its closing motions' names, and keeps the motion itself internal", () => {
+    expect(Object.keys(gauge).sort()).toEqual(['NEAT_GAUGE_FINISHES', 'NeatGauge']);
+  });
+
   it('exports the live dot, which every page that shows a running state needs', () => {
     expect(Object.keys(primary)).toEqual(expect.arrayContaining(['NeatLiveDot']));
   });

@@ -1,7 +1,8 @@
 /*
  * The gauge's closing motions as a function of time. Once a measurement ends, the value arc drains
  * to min and one of four motions marks the result. `finishFrame` says what the gauge shows a given
- * time after the result came; it knows no Angular and no DOM. Internal.
+ * time after the result came; it knows no Angular and no DOM. Internal but for `NeatGaugeFinish`
+ * and `NEAT_GAUGE_FINISHES`, which the entry exports.
  */
 import { NEAT_EASINGS } from '@sima/neat-ui';
 
@@ -13,7 +14,10 @@ import { NEAT_EASINGS } from '@sima/neat-ui';
  */
 export type NeatGaugeFinish = 'settle' | 'thin' | 'lap' | 'thin-lap';
 
-/** The four motions, in the order the docs name them. */
+/**
+ * The names of the gauge's closing motions, from the quietest to the liveliest: `settle`, `thin`,
+ * `lap` and `thin-lap`. For a control that lets a reader pick one.
+ */
 export const NEAT_GAUGE_FINISHES: readonly NeatGaugeFinish[] = [
   'settle',
   'thin',

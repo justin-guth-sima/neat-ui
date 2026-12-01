@@ -1,13 +1,29 @@
+import { DOCUMENT } from '@angular/common';
 import {
+  afterRenderEffect,
   booleanAttribute,
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   effect,
+  ElementRef,
+  inject,
   input,
   isDevMode,
+  linkedSignal,
+  NgZone,
+  signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
-import { neatEased, NeatEasedNumber, type NeatEasing } from '@sima/neat-ui';
+import {
+  neatEased,
+  NeatEasedNumber,
+  type NeatEasing,
+  ɵBROWSER_CLOCK,
+  ɵreducedMotion,
+} from '@sima/neat-ui';
 import {
   ARC_RADIUS,
   arcPath,
@@ -17,7 +33,22 @@ import {
   pointAt,
   validRange,
 } from './arc';
-import { type NeatGaugeZones, zoneAt } from './zones';
+import { type NeatGaugeFinish, TRACK_WIDTH } from './finish';
+import { FinishMotion } from './finish-motion';
+import { type GaugeZone, type NeatGaugeZones, zoneAt } from './zones';
+
+/**
+ * The color of a gauge's result: of the sweep, and of the figure while the result shows. `line` is
+ * the value arc's own, `--neat-line`, or with `zones` the color of the zone the result is in;
+ * `primary` is `--primary`; a number is that series' color, `--neat-series-1` to
+ * `--neat-series-5`.
+ *
+ * Each is held to 3:1 on the page, a card and the gauge track: the sweep is a graphic, and the
+ * figure is large text once the gauge is about 140 px wide, where its size reaches 24 px. The
+ * result's label is small text, so it stays muted. Series 6 to 8 are left out: in the light scheme
+ * they are below 3:1 on the page.
+ */
+export type NeatGaugeResultColor = 'line' | 'primary' | 1 | 2 | 3 | 4 | 5;
 
 /** The value a figure or a meter can show: a finite number, else none. */
 const shown = (value: number | null): number | null =>
@@ -46,20 +77,36 @@ const END_AT = [0, 1].map((share) => (pointAt(share, ARC_RADIUS).x / GAUGE_VIEW.
  * color and the words name the same zone, also for a value past `max`.
  *
  * The value arc and the figure move to a new value with `neatEased`, by `easing`, and follow at
- * once under reduced motion. The value arc holds a value outside the range to it; the figure and
- * the words say the value itself. With no value, or one that is no finite number, there is no
- * value arc and the figure says "–". A range with `min` not below `max` draws no value arc, and
- * says so once in dev mode.
+ * once under reduced motion. A first value, and one after none, sweeps up from `min`, as a dial
+ * does. The value arc holds a value outside the range to it; the figure and the words say the
+ * value itself. With no value, or one that is no finite number, there is no value arc and the
+ * figure says "–". A range with `min` not below `max` draws no value arc, and says so once in dev
+ * mode.
+ *
+ * A gauge that measures something with an end, such as a reply's speed, shows its result: set
+ * `result` once the measurement ends, and the gauge's result phase begins. The value arc drains
+ * to `min` from where it stood, the figure eases to the result, `resultLabel` ("avg.") appears
+ * above it, and a closing motion, `finish`, marks it: `thin-lap` by default, one of
+ * `NEAT_GAUGE_FINISHES`. Some motions send a sweep round the gauge track and show the figure in
+ * `resultColor`. `value` moves nothing while the result shows; `result` back to null measures
+ * again. Under reduced motion the result shows its end state at once.
+ *
+ * ```html
+ * <neat-gauge label="Reply speed" [value]="speed()" [result]="average()" resultLabel="avg."
+ *   [max]="40" unit="tokens/s" [digits]="1" />
+ * ```
  *
  * The host is a `meter` named by `label`, with the range, the value held to it, and the value in
- * words: "42 tokens/s of 60", with ", warning" or ", danger" while the value is in a zone. The
- * range's ends, there and below the track, take the figure's `digits`. A meter must have a value
- * (ARIA 1.2 requires `aria-valuenow`), so while there is no value to show (none, one that is no
- * finite number, or a range that is none) the host is a `group` named by `label` instead, with no
- * `aria-value*`. Its figure and unit are read as they show, and the range as the meter's words
- * end, "– tokens/s of 60", while it has one. An end that is no finite number shows "–".
- * `showLabel` also shows the label as a title above the gauge, for a gauge on its own. In a
- * `NeatChartCard` the card's heading says it, so the gauge takes the chart's place.
+ * words: "42 tokens/s of 60", with ", warning" or ", danger" while the value is in a zone. While
+ * the result shows, the meter's value is the result, with the label after the unit: "21.5
+ * tokens/s avg. of 40", and the zone the result is in. The range's ends, there and below the
+ * track, take the figure's `digits`. A meter must have a value (ARIA 1.2 requires
+ * `aria-valuenow`), so while there is no value to show (none, one that is no finite number, or a
+ * range that is none) the host is a `group` named by `label` instead, with no `aria-value*`. Its
+ * figure and unit are read as they show, and the range as the meter's words end, "– tokens/s of
+ * 60", while it has one. An end that is no finite number shows "–". `showLabel` also shows the
+ * label as a title above the gauge, for a gauge on its own. In a `NeatChartCard` the card's
+ * heading says it, so the gauge takes the chart's place.
  *
  * It fills the width it is given and keeps its proportions, the text growing with it (the unit
  * and the range no smaller than `--neat-text-xs`). A row or a centered column gives it no width of
@@ -79,6 +126,8 @@ const END_AT = [0, 1].map((share) => (pointAt(share, ARC_RADIUS).x / GAUGE_VIEW.
     '[attr.aria-valuemax]': 'meter() ? max() : null',
     '[attr.aria-valuenow]': 'held()',
     '[attr.aria-valuetext]': 'words()',
+    '[attr.data-result-color]': 'resultColor()',
+    '[attr.data-result-zone]': 'resultZone()',
   },
   template: `
     @if (showLabel()) {
@@ -86,12 +135,40 @@ const END_AT = [0, 1].map((share) => (pointAt(share, ARC_RADIUS).x / GAUGE_VIEW.
     }
     <div class="dial" [style.aspect-ratio]="aspect">
       <svg [attr.viewBox]="viewBox" aria-hidden="true" focusable="false">
-        <path class="track" [attr.d]="track" />
-        @if (arc(); as d) {
-          <path class="value" [attr.d]="d" [attr.data-zone]="arcZone()" />
+        <path #trackPath class="track" [attr.d]="track" [attr.stroke-width]="width" />
+        <!-- The measuring arc is a new element each time the gauge measures, so it never keeps
+          the path the closing motion drew. -->
+        @if (!phase() && arc(); as d) {
+          <path
+            class="value"
+            [attr.d]="d"
+            [attr.stroke-width]="width"
+            [attr.data-zone]="arcZone()"
+          />
         }
+        <!-- The value arc the closing motion draws, shown only in the result phase. -->
+        <path
+          #drainPath
+          class="drain"
+          [attr.stroke-width]="width"
+          [attr.data-zone]="drainZone()"
+          [attr.visibility]="phase() ? null : 'hidden'"
+        />
+        <path #sweepPath class="sweep" />
       </svg>
-      <div class="reading" [style.top.%]="centerTop" [attr.aria-hidden]="meter() ? 'true' : null">
+      <div
+        #readingBox
+        class="reading"
+        [style.top.%]="centerTop"
+        [attr.aria-hidden]="meter() ? 'true' : null"
+      >
+        <span
+          #resultLabelBox
+          class="result-label"
+          [attr.aria-hidden]="meter() ? 'true' : null"
+          [hidden]="!phase() || !resultLabel()"
+          >{{ resultLabel() }}</span
+        >
         <neat-eased-number
           class="figure"
           [value]="figure()"
@@ -135,26 +212,110 @@ export class NeatGauge {
    * fits.
    */
   readonly easing = input<NeatEasing>('ease-in-out');
+  /**
+   * The result of a measurement, which ends it: null (the default) while the gauge measures.
+   *
+   * While it is a finite number the gauge is in its result phase: the value arc drains to `min`,
+   * the figure eases to the result, `resultLabel` shows above it and the `finish` motion closes it.
+   * `value` then moves nothing. A new result plays the motion again from what shows; null (or a
+   * number that is not finite) measures again, the arc following `value`.
+   */
+  readonly result = input<number | null>(null);
+  /**
+   * The closing motion that marks the result, one of `NEAT_GAUGE_FINISHES`; read when a result
+   * comes, so a change applies to the next one.
+   */
+  readonly finish = input<NeatGaugeFinish>('thin-lap');
+  /** The word above the figure while the result shows, and after the unit in the words: "avg.". */
+  readonly resultLabel = input('');
+  /** The color of the sweep, and of the figure while the result shows. */
+  readonly resultColor = input<NeatGaugeResultColor>('line');
 
   protected readonly viewBox = `0 0 ${GAUGE_VIEW.width} ${GAUGE_VIEW.height}`;
   protected readonly aspect = `${GAUGE_VIEW.width} / ${GAUGE_VIEW.height}`;
   protected readonly centerTop = (GAUGE_CENTER.y / GAUGE_VIEW.height) * 100;
   protected readonly endAt = END_AT;
   protected readonly track = TRACK;
+  /** The strokes' width while the gauge measures; the closing motion writes its own. */
+  protected readonly width = TRACK_WIDTH;
 
   protected readonly range = computed(() => validRange(this.min(), this.max()));
-  protected readonly figure = computed(() => shown(this.value()));
+  /** The value, while it is a finite number. */
+  private readonly measured = computed(() => shown(this.value()));
+  /** The result, while it is a finite number: the result phase's. */
+  private readonly given = computed(() => shown(this.result()));
+  /** What the gauge says: the result while there is one, else the value. */
+  private readonly said = computed(() => this.given() ?? this.measured());
   /** Whether the host is a meter: it has a value and a range, as `aria-valuenow` needs. */
-  protected readonly meter = computed(() => this.figure() !== null && this.range());
+  protected readonly meter = computed(() => this.said() !== null && this.range());
   /** The value held to the range: `aria-valuenow`. */
   protected readonly held = computed(() => {
-    const value = this.figure();
+    const value = this.said();
     if (value === null || !this.meter()) return null;
     return Math.min(this.max(), Math.max(this.min(), value));
   });
-  /** The value as given, while the host is a meter: what the arc and its color ease. */
-  private readonly given = computed(() => (this.meter() ? this.figure() : null));
-  private readonly eased = neatEased(this.given, { easing: this.easing });
+
+  /**
+   * Whether the closing motion draws the value arc: from the moment it starts, once rendered,
+   * until the gauge measures again.
+   */
+  protected readonly phase = signal(false);
+  /** Where a value sweeps up from: `min`, while there is a range. */
+  private readonly floor = computed(() => (this.range() ? this.min() : null));
+  /**
+   * Whether the gauge is in its result phase or entering it: decided on the given result as well,
+   * so a result that comes in the same change as `value` going to null still drains from the arc
+   * that showed, before the closing motion has started.
+   */
+  private readonly resulting = computed(() => this.given() !== null || this.phase());
+  /** Whether the gauge measures a value: it has one, and no result shows. */
+  private readonly measuringAValue = computed(() => this.measured() !== null && !this.resulting());
+  /**
+   * How far a value that the gauge starts measuring has come in: none for a render, so what
+   * showed before is dropped at once, then `min` for a render, then the value itself. Back to
+   * `none` whenever the gauge starts or stops measuring a value: a first value, one after none,
+   * and the value after a result.
+   */
+  private readonly stage = linkedSignal<boolean, 'none' | 'min' | 'value'>({
+    source: this.measuringAValue,
+    computation: () => 'none',
+  });
+  /**
+   * What the value arc and the figure ease to while the gauge measures: none, then `min`, then
+   * the value (`stage`), so a value sweeps up from `min`. Without a range there is nothing to
+   * sweep up from, and the value shows at once.
+   */
+  private readonly measuring = computed(() => {
+    const value = this.measured();
+    switch (this.stage()) {
+      case 'none':
+        return null;
+      case 'min':
+        return this.floor() ?? value;
+      case 'value':
+        return value;
+    }
+  });
+  /**
+   * The value as given, eased: what the arc and its color follow. Once a result comes it goes to
+   * `min`, as the drain does, so measuring again starts from there. It eases there unseen, since
+   * the closing motion draws the arc then; easing rather than jumping keeps the share the arc
+   * showed when the result came, which the drain starts from.
+   */
+  private readonly eased = neatEased(
+    computed(() => {
+      if (!this.range()) return null;
+      return this.resulting() ? this.min() : this.measuring();
+    }),
+    { easing: this.easing },
+  );
+  /**
+   * What the figure (`NeatEasedNumber`) eases to: the result while there is one, else as the arc,
+   * so a value rises from `min`; none, "–", while there is nothing to say.
+   */
+  protected readonly figure = computed(() =>
+    this.said() === null ? null : (this.given() ?? this.measuring()),
+  );
 
   protected readonly arc = computed(
     () => arcPath(0, gaugeShare(this.eased(), this.min(), this.max()) ?? 0, ARC_RADIUS) || null,
@@ -169,15 +330,35 @@ export class NeatGauge {
    * the target's zone, ahead of the arc.
    */
   protected readonly arcZone = computed(() => zoneAt(this.eased(), this.zones()));
+  /** The zone the value arc was in when the result came, which colors it while it drains. */
+  protected readonly drainZone = signal<GaugeZone | null>(null);
+  /** The zone the result is in, which colors the result in `line`. */
+  protected readonly resultZone = computed(() => zoneAt(this.given(), this.zones()));
 
-  /** The meter's value in words, "42 tokens/s of 60, warning"; none while it is no meter. */
+  /**
+   * The meter's value in words, "42 tokens/s of 60, warning", or the result's with its label,
+   * "21.5 tokens/s avg. of 40"; none while it is no meter.
+   */
   protected readonly words = computed(() => {
-    const value = this.figure();
+    const value = this.said();
     if (value === null || !this.meter()) return null;
     const unit = this.unit() ? ` ${this.unit()}` : '';
+    const label = this.given() !== null && this.resultLabel() ? ` ${this.resultLabel()}` : '';
     const zone = zoneAt(value, this.zones());
-    return `${this.worded(value)}${unit} of ${this.worded(this.max())}${zone ? `, ${zone}` : ''}`;
+    const range = ` of ${this.worded(this.max())}${zone ? `, ${zone}` : ''}`;
+    return `${this.worded(value)}${unit}${label}${range}`;
   });
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly document = inject(DOCUMENT);
+  private readonly zone = inject(NgZone);
+  private readonly trackPath = viewChild.required<ElementRef<SVGPathElement>>('trackPath');
+  private readonly drainPath = viewChild.required<ElementRef<SVGPathElement>>('drainPath');
+  private readonly sweepPath = viewChild.required<ElementRef<SVGPathElement>>('sweepPath');
+  private readonly readingBox = viewChild.required<ElementRef<HTMLElement>>('readingBox');
+  private readonly resultLabelBox = viewChild.required<ElementRef<HTMLElement>>('resultLabelBox');
+  /** The closing motion, made when the first result comes. */
+  private motion: FinishMotion | null = null;
 
   /**
    * A number with the figure's digits, so a computed end (0.1 + 0.2) reads as the figure does;
@@ -195,5 +376,59 @@ export class NeatGauge {
       const range = `min (${this.min()}) is not below max (${this.max()})`;
       console.warn(`neat-gauge "${this.label()}": ${range}, so no arc is drawn`);
     });
+    // A value the gauge starts measuring steps in a render at a time: none, `min`, itself.
+    afterRenderEffect(() => {
+      const stage = this.stage();
+      if (!this.measuringAValue() || stage === 'value') return;
+      this.stage.set(stage === 'none' ? 'min' : 'value');
+    });
+    // After rendering, since the closing motion draws into the rendered elements.
+    afterRenderEffect(() => {
+      const result = this.given();
+      untracked(() => this.follow(result));
+    });
+    inject(DestroyRef).onDestroy(() => this.motion?.destroy());
+  }
+
+  /** Starts, restarts or ends the result phase for a new result (null: measure again). */
+  private follow(result: number | null): void {
+    if (result === null) {
+      if (!this.phase()) return;
+      this.withMotion((motion) => motion.measure());
+      this.phase.set(false);
+      return;
+    }
+    const finish = this.finish();
+    if (this.phase()) {
+      this.withMotion((motion) => motion.show(finish, motion.arc));
+      return;
+    }
+    this.drainZone.set(this.arcZone());
+    const from = gaugeShare(this.eased(), this.min(), this.max()) ?? 0;
+    this.withMotion((motion) => motion.show(finish, from));
+    this.phase.set(true);
+  }
+
+  /**
+   * Runs `act` on the closing motion outside Angular's zone, as the kit's other frame-loop engines
+   * run, so that its frames cause no change detection in an app with zone.js.
+   */
+  private withMotion(act: (motion: FinishMotion) => void): void {
+    this.zone.runOutsideAngular(() => act(this.finishMotion()));
+  }
+
+  private finishMotion(): FinishMotion {
+    this.motion ??= new FinishMotion(
+      { clock: ɵBROWSER_CLOCK, document: this.document, reduced: ɵreducedMotion },
+      {
+        track: this.trackPath().nativeElement,
+        value: this.drainPath().nativeElement,
+        sweep: this.sweepPath().nativeElement,
+        reading: this.readingBox().nativeElement,
+        label: this.resultLabelBox().nativeElement,
+        host: this.host.nativeElement,
+      },
+    );
+    return this.motion;
   }
 }

@@ -4183,6 +4183,12 @@ const CHUNK_1: readonly DocsSearchEntry[] = [
   },
   {
     "kind": "part",
+    "name": "NEAT_GAUGE_FINISHES",
+    "partKind": "const",
+    "text": "The names of the gauge's closing motions, from the quietest to the liveliest: settle, thin, lap and thin-lap."
+  },
+  {
+    "kind": "part",
     "name": "NeatGauge",
     "partKind": "component",
     "text": "A live value within a range, drawn as a ¾ arc: tokens per second, a frame rate, a power draw or a temperature."
@@ -4240,6 +4246,42 @@ const CHUNK_1: readonly DocsSearchEntry[] = [
     "name": "easing",
     "part": "NeatGauge",
     "text": "The curve the value arc and the figure move by: a NEAT_EASINGS name, or a function where none fits."
+  },
+  {
+    "kind": "member",
+    "name": "result",
+    "part": "NeatGauge",
+    "text": "The result of a measurement, which ends it: null (the default) while the gauge measures."
+  },
+  {
+    "kind": "member",
+    "name": "finish",
+    "part": "NeatGauge",
+    "text": "The closing motion that marks the result, one of NEAT_GAUGE_FINISHES; read when a result comes, so a change applies to the next one."
+  },
+  {
+    "kind": "member",
+    "name": "resultLabel",
+    "part": "NeatGauge",
+    "text": "The word above the figure while the result shows, and after the unit in the words: \"avg.\"."
+  },
+  {
+    "kind": "member",
+    "name": "resultColor",
+    "part": "NeatGauge",
+    "text": "The color of the sweep, and of the figure while the result shows."
+  },
+  {
+    "kind": "part",
+    "name": "NeatGaugeFinish",
+    "partKind": "type",
+    "text": "How a gauge marks its result once the measurement ends."
+  },
+  {
+    "kind": "part",
+    "name": "NeatGaugeResultColor",
+    "partKind": "type",
+    "text": "The color of a gauge's result: of the sweep, and of the figure while the result shows."
   },
   {
     "kind": "part",
@@ -4762,7 +4804,10 @@ const CHUNK_1: readonly DocsSearchEntry[] = [
     "name": "open",
     "part": "NeatPopover",
     "text": "Whether the panel is open; it follows the trigger, Escape and outside clicks."
-  },
+  }
+];
+
+const CHUNK_2: readonly DocsSearchEntry[] = [
   {
     "kind": "member",
     "name": "toggle",
@@ -4804,10 +4849,7 @@ const CHUNK_1: readonly DocsSearchEntry[] = [
     "name": "NeatProgress",
     "partKind": "component",
     "text": "A horizontal progress bar."
-  }
-];
-
-const CHUNK_2: readonly DocsSearchEntry[] = [
+  },
   {
     "kind": "member",
     "name": "value",
@@ -7287,7 +7329,10 @@ const CHUNK_2: readonly DocsSearchEntry[] = [
     "topic": "number-field",
     "id": "widths",
     "text": "By default a number field fills its container, as every field does: its box takes the room its label leaves, the number and its unit in the…"
-  },
+  }
+];
+
+const CHUNK_3: readonly DocsSearchEntry[] = [
   {
     "kind": "example",
     "name": "Overview",
@@ -7336,10 +7381,7 @@ const CHUNK_2: readonly DocsSearchEntry[] = [
     "topic": "popover",
     "id": "menu",
     "text": "A ⋯ menu: the rows are neatPopoverItem buttons, a neatPopoverDivider sets the destructive one apart, and a disabled row keeps its place."
-  }
-];
-
-const CHUNK_3: readonly DocsSearchEntry[] = [
+  },
   {
     "kind": "example",
     "name": "Known and unknown",

@@ -514,6 +514,32 @@ describe('buildSpartanThemeCss', () => {
     expect(schemes.dark.get('--neat-gauge-track')).toBe('#2e2e2e');
   });
 
+  it(`holds the gauge's result colors to ${MIN_NON_TEXT_CONTRAST}:1 on the page, a card and the gauge track, in both schemes: the line and its zones, the primary and series 1 to 5`, () => {
+    // The sweep is a graphic over the gauge track, and the figure in the result color is large
+    // text on the page or a card, so 3:1 holds for both. The figure is 17cqw at weight 600, which
+    // reaches 24 px (large text at any weight) from a gauge width of about 140 px; the result's
+    // small label stays --muted-foreground. Series 6 to 8 are not offered: in light they are
+    // below 3:1 on the page (the series shortfall pinned below).
+    const RESULT_COLORS = [
+      '--neat-line',
+      '--neat-line-warning',
+      '--neat-line-danger',
+      '--primary',
+      ...[1, 2, 3, 4, 5].map((n) => `--neat-series-${n}`),
+    ];
+    for (const scheme of ['light', 'dark'] as const) {
+      const tokens = schemes[scheme];
+      for (const color of RESULT_COLORS) {
+        for (const surface of ['--background', '--card', '--neat-gauge-track']) {
+          expect(
+            contrastRatio(tokens.get(color)!, tokens.get(surface)!),
+            `${scheme}: ${color} on ${surface}`,
+          ).toBeGreaterThanOrEqual(MIN_NON_TEXT_CONTRAST);
+        }
+      }
+    }
+  });
+
   it('gives a video tile a fill of its own that shows on the page and on a card: --muted in light, as the tile had, the neutral chip fill in dark', () => {
     expect(schemes.light.get('--neat-video-surface')).toBe(schemes.light.get('--muted'));
     expect(schemes.dark.get('--neat-video-surface')).toBe(schemes.dark.get('--neat-chip-neutral'));

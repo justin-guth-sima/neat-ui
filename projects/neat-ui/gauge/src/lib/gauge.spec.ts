@@ -1,7 +1,9 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ARC_RADIUS, arcPath, GAUGE_VIEW, gaugeShare } from './arc';
-import { NeatGauge } from './gauge';
+import type { NeatGaugeFinish } from './finish';
+import { FinishMotion } from './finish-motion';
+import { NeatGauge, type NeatGaugeResultColor } from './gauge';
 import type { NeatGaugeZones } from './zones';
 import css from './gauge.css' with { loader: 'text' };
 
@@ -18,6 +20,10 @@ import css from './gauge.css' with { loader: 'text' };
       [digits]="digits()"
       [zones]="zones()"
       [easing]="'linear'"
+      [result]="result()"
+      [finish]="finish()"
+      [resultLabel]="resultLabel()"
+      [resultColor]="resultColor()"
     />
   `,
 })
@@ -29,19 +35,28 @@ class GaugeHost {
   readonly showLabel = signal(false);
   readonly digits = signal(0);
   readonly zones = signal<NeatGaugeZones | null>(null);
+  readonly result = signal<number | null>(null);
+  readonly finish = signal<NeatGaugeFinish>('thin-lap');
+  readonly resultLabel = signal('');
+  readonly resultColor = signal<NeatGaugeResultColor>('line');
 }
 
 /** The attributes a meter has and a gauge without a valid value leaves out. */
 const ARIA_VALUES = ['aria-valuemin', 'aria-valuemax', 'aria-valuenow', 'aria-valuetext'];
 
 /**
- * What the reading over the drawing says, unless it is hidden: its figure and its unit, each a box
- * of its own that a screen reader reads apart.
+ * What the reading over the drawing says, unless it is hidden: its result label while it shows,
+ * its figure and its unit, each a box of its own that a screen reader reads apart.
  */
 function reading(gauge: HTMLElement): string | null {
   const element = gauge.querySelector('.reading');
   if (!element || element.getAttribute('aria-hidden') === 'true') return null;
-  return [...element.children].map((child) => child.textContent?.trim()).join(' ');
+  return [...element.children]
+    .filter(
+      (child) => child.getAttribute('aria-hidden') !== 'true' && !child.hasAttribute('hidden'),
+    )
+    .map((child) => child.textContent?.trim())
+    .join(' ');
 }
 
 /** `matchMedia` answering the reduced-motion query as told. */
@@ -58,7 +73,7 @@ async function render(setup: (host: GaugeHost) => void = () => undefined) {
   await fixture.whenStable();
   const gauge: HTMLElement = fixture.nativeElement.querySelector('neat-gauge');
   const valueArc = () => gauge.querySelector('path.value')?.getAttribute('d') ?? null;
-  const figure = () => gauge.querySelector('neat-eased-number')?.textContent?.trim();
+  const figure = () => gauge.querySelector('.figure')?.textContent?.trim();
   const settle = async () => {
     await fixture.whenStable();
     fixture.detectChanges();
@@ -252,13 +267,16 @@ describe('NeatGauge', () => {
     await settle();
     expect(zoneOfArc()).toBeNull();
 
+    // The draining arc of the result phase is colored as the value arc.
     expect(css).toMatch(
-      /\.value\[data-zone='warning'\]\s*\{[^}]*stroke: var\(--neat-line-warning\)/,
+      /\.value\[data-zone='warning'\],\s*\.drain\[data-zone='warning'\]\s*\{[^}]*stroke: var\(--neat-line-warning\)/,
     );
-    expect(css).toMatch(/\.value\[data-zone='danger'\]\s*\{[^}]*stroke: var\(--neat-line-danger\)/);
+    expect(css).toMatch(
+      /\.value\[data-zone='danger'\],\s*\.drain\[data-zone='danger'\]\s*\{[^}]*stroke: var\(--neat-line-danger\)/,
+    );
     expect(css).not.toContain('.zone');
     expect(css).toMatch(/\.track\s*\{[^}]*stroke: var\(--neat-gauge-track\)/);
-    expect(css).toMatch(/\.value\s*\{[^}]*stroke: var\(--neat-line\)/);
+    expect(css).toMatch(/\.value,\s*\.drain\s*\{[^}]*stroke: var\(--neat-line\)/);
   });
 
   it("turns the arc's color where its head crosses a threshold while it eases, once, and ends on the target's zone", async () => {
@@ -311,7 +329,8 @@ describe('NeatGauge', () => {
     expect(gauge.querySelector('path.value')?.getAttribute('data-zone')).toBe('danger');
   });
 
-  it('shows the figure as an eased number with its digits, the unit beside it and the range below', async () => {
+  it('shows the figure with its digits, in tabular digits, the unit beside it and the range below', async () => {
+    stubReducedMotion(true);
     const { gauge, figure } = await render((h) => {
       h.value.set(12.34);
       h.digits.set(1);
@@ -325,6 +344,8 @@ describe('NeatGauge', () => {
     ]);
     // The drawing and the figure are hidden: the meter says all of it in words.
     expect(gauge.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
+    // Tabular digits, so a moving figure keeps its width, as the kit's eased number does.
+    expect(css).toMatch(/\.figure\s*\{[^}]*font-variant-numeric: tabular-nums/);
   });
 
   it('shows the label as a title only with showLabel', async () => {
@@ -379,5 +400,402 @@ describe('NeatGauge', () => {
     await settle();
     expect(figure()).toBe('30');
     expect(valueArc()).toBe(arcPath(0, 0.5, ARC_RADIUS));
+  });
+
+  it('sweeps a first value up from min: the arc and the figure start there and ease to it', async () => {
+    stubReducedMotion(false);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const { host, valueArc, figure, settle } = await render((h) => h.value.set(18));
+    const sweepsUp = async () => {
+      expect(figure()).toBe('0');
+      expect(valueArc()).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(Number(figure())).toBeGreaterThan(0);
+      expect(Number(figure())).toBeLessThan(18);
+      expect(valueArc()).toMatch(/^M /);
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+      expect(figure()).toBe('18');
+      expect(valueArc()).toBe(arcPath(0, 18 / 60, ARC_RADIUS));
+    };
+
+    // Its first render.
+    await settle();
+    await sweepsUp();
+
+    // From no value to a value again.
+    host.value.set(null);
+    await settle();
+    expect(figure()).toBe('–');
+    host.value.set(18);
+    await settle();
+    await sweepsUp();
+  });
+
+  it('sweeps up from a min that is not 0', async () => {
+    stubReducedMotion(false);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
+    const { figure, settle } = await render((h) => {
+      h.min.set(10);
+      h.max.set(50);
+      h.value.set(18);
+    });
+    await settle();
+    expect(figure()).toBe('10');
+    await vi.advanceTimersByTimeAsync(600);
+    await settle();
+    expect(figure()).toBe('18');
+  });
+
+  describe('the result phase', () => {
+    /** A gauge as GenAI Studio's: 18 tokens/s of 40, its figure to a tenth, settled. */
+    async function measured(setup: (host: GaugeHost) => void = () => undefined) {
+      const rendered = await render((h) => {
+        h.max.set(40);
+        h.digits.set(1);
+        h.value.set(18);
+        setup(h);
+      });
+      await rendered.settle();
+      await vi.advanceTimersByTimeAsync(600);
+      await rendered.settle();
+      const { gauge } = rendered;
+      /** The value arc the closing motion draws, while it shows. */
+      const drain = () => {
+        const path = gauge.querySelector('path.drain');
+        return path?.getAttribute('visibility') === 'hidden'
+          ? null
+          : (path?.getAttribute('d') ?? null);
+      };
+      const label = () => gauge.querySelector<HTMLElement>('.result-label')!;
+      return { ...rendered, drain, label };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({
+        toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'],
+      });
+    });
+
+    it('starts with the closing motion from the share the arc shows, the figure easing to the result and the label above it', async () => {
+      stubReducedMotion(false);
+      const show = vi.spyOn(FinishMotion.prototype, 'show');
+      const { gauge, host, figure, valueArc, label, settle } = await measured();
+      expect(label().hidden).toBe(true);
+
+      host.result.set(21.5);
+      host.resultLabel.set('avg.');
+      await settle();
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show.mock.calls[0][0]).toBe('thin-lap');
+      expect(show.mock.calls[0][1]).toBeCloseTo(18 / 40, 9);
+      // The engine draws the value arc now; the measuring one is gone.
+      expect(valueArc()).toBeNull();
+
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(Number(figure())).toBeGreaterThan(18);
+      expect(Number(figure())).toBeLessThan(21.5);
+      await vi.advanceTimersByTimeAsync(2000);
+      await settle();
+      expect(figure()).toBe('21.5');
+
+      expect(gauge.getAttribute('role')).toBe('meter');
+      expect(gauge.getAttribute('aria-valuenow')).toBe('21.5');
+      expect(gauge.getAttribute('aria-valuetext')).toBe('21.5 tokens/s avg. of 40.0');
+      expect(label().hidden).toBe(false);
+      expect(label().textContent?.trim()).toBe('avg.');
+      expect(label().getAttribute('aria-hidden')).toBe('true');
+
+      // The label is live; empty, it is left out, of the reading and of the words.
+      host.resultLabel.set('');
+      await settle();
+      expect(label().hidden).toBe(true);
+      expect(gauge.getAttribute('aria-valuetext')).toBe('21.5 tokens/s of 40.0');
+    });
+
+    it('drains from the arc it showed when the result comes in the same change as value going to null', async () => {
+      stubReducedMotion(false);
+      const show = vi.spyOn(FinishMotion.prototype, 'show');
+      const { host, figure, drain, settle } = await measured();
+
+      host.value.set(null);
+      host.result.set(21.5);
+      await settle();
+      expect(show).toHaveBeenCalledTimes(1);
+      expect(show.mock.calls[0][1]).toBeCloseTo(18 / 40, 9);
+      // The drain starts where the arc stood, and the figure eases from 18 to the result.
+      expect((show.mock.contexts[0] as FinishMotion).arc).toBeCloseTo(18 / 40, 2);
+      expect(drain()).toBeTruthy();
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(Number(figure())).toBeGreaterThan(18);
+      expect(Number(figure())).toBeLessThan(21.5);
+    });
+
+    it('lets value move neither the arc nor the figure while the result shows', async () => {
+      stubReducedMotion(false);
+      // Two gauges given the same result at the same moment; only the first one's value moves.
+      const moved = await measured();
+      const twin = await measured();
+      const drawn = (gauge: HTMLElement) =>
+        [...gauge.querySelectorAll('path')].map((path) => path.getAttribute('d'));
+      const sameAsTwin = () => {
+        expect(moved.valueArc()).toBeNull();
+        expect(drawn(moved.gauge)).toEqual(drawn(twin.gauge));
+        expect(moved.figure()).toBe(twin.figure());
+      };
+      for (const gauge of [moved, twin]) gauge.host.result.set(21.5);
+      await moved.settle();
+      await twin.settle();
+      await vi.advanceTimersByTimeAsync(100);
+
+      moved.host.value.set(30);
+      await moved.settle();
+      for (const ms of [50, 150, 300]) {
+        await vi.advanceTimersByTimeAsync(ms);
+        await moved.settle();
+        await twin.settle();
+        sameAsTwin();
+      }
+      await vi.advanceTimersByTimeAsync(2000);
+      await moved.settle();
+      await twin.settle();
+      sameAsTwin();
+      expect(moved.figure()).toBe('21.5');
+    });
+
+    it('measures again from min: the arc and the figure sweep up to the value from there', async () => {
+      stubReducedMotion(false);
+      const { host, figure, valueArc, settle } = await measured();
+      host.result.set(21.5);
+      await settle();
+      await vi.advanceTimersByTimeAsync(2000);
+      await settle();
+      expect(figure()).toBe('21.5');
+
+      host.result.set(null);
+      await settle();
+      expect(figure()).toBe('0.0');
+      expect(valueArc()).toBeNull();
+      await vi.advanceTimersByTimeAsync(200);
+      await settle();
+      expect(Number(figure())).toBeGreaterThan(0);
+      expect(Number(figure())).toBeLessThan(18);
+      expect(valueArc()).toMatch(/^M /);
+      await vi.advanceTimersByTimeAsync(400);
+      await settle();
+      expect(figure()).toBe('18.0');
+      expect(valueArc()).toBe(arcPath(0, 18 / 40, ARC_RADIUS));
+    });
+
+    it('drains from the share of a range that does not start at 0', async () => {
+      stubReducedMotion(false);
+      const show = vi.spyOn(FinishMotion.prototype, 'show');
+      const { host, settle } = await measured((h) => {
+        h.min.set(10);
+        h.max.set(50);
+      });
+
+      host.result.set(21.5);
+      await settle();
+      expect(show.mock.calls[0][1]).toBeCloseTo((18 - 10) / 40, 9);
+    });
+
+    it('shows again from the arc it shows for a new result, with the finish read then', async () => {
+      stubReducedMotion(false);
+      const show = vi.spyOn(FinishMotion.prototype, 'show');
+      const { host, figure, settle } = await measured();
+      host.result.set(21.5);
+      await settle();
+      await vi.advanceTimersByTimeAsync(300);
+      await settle();
+
+      // `finish` waits for the next result.
+      host.finish.set('settle');
+      await settle();
+      expect(show).toHaveBeenCalledTimes(1);
+
+      const arc = (show.mock.contexts[0] as FinishMotion).arc;
+      host.result.set(25);
+      await settle();
+      expect(show).toHaveBeenCalledTimes(2);
+      expect(show.mock.calls[1]).toEqual(['settle', arc]);
+      await vi.advanceTimersByTimeAsync(2000);
+      await settle();
+      expect(figure()).toBe('25.0');
+    });
+
+    it('measures again when the result goes: the label leaves and the arc follows value with its own path', async () => {
+      stubReducedMotion(true);
+      const measure = vi.spyOn(FinishMotion.prototype, 'measure');
+      const { gauge, host, figure, valueArc, drain, label, settle } = await measured();
+      host.result.set(21.5);
+      host.resultLabel.set('avg.');
+      await settle();
+      expect(label().hidden).toBe(false);
+      expect(gauge.hasAttribute('data-result-shown')).toBe(true);
+
+      host.result.set(null);
+      await settle();
+      expect(measure).toHaveBeenCalledTimes(1);
+      expect(label().hidden).toBe(true);
+      expect(gauge.hasAttribute('data-result-shown')).toBe(false);
+      // The value arc is the gauge's own again, at the value, though the value did not change.
+      expect(valueArc()).toBe(arcPath(0, 18 / 40, ARC_RADIUS));
+      expect(gauge.querySelector('path.value')?.getAttribute('stroke-width')).toBe('14');
+      expect(drain()).toBeNull();
+      expect(figure()).toBe('18.0');
+      expect(gauge.getAttribute('aria-valuetext')).toBe('18.0 tokens/s of 40.0');
+
+      host.value.set(30);
+      await settle();
+      expect(valueArc()).toBe(arcPath(0, 30 / 40, ARC_RADIUS));
+      expect(measure).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts a result that is no finite number as none', async () => {
+      stubReducedMotion(true);
+      const show = vi.spyOn(FinishMotion.prototype, 'show');
+      const { gauge, host, figure, valueArc, settle } = await measured();
+
+      for (const result of [Number.NaN, Infinity]) {
+        host.result.set(result);
+        await settle();
+        expect(show).not.toHaveBeenCalled();
+        expect(figure()).toBe('18.0');
+        expect(valueArc()).toBe(arcPath(0, 18 / 40, ARC_RADIUS));
+        expect(gauge.getAttribute('aria-valuetext')).toBe('18.0 tokens/s of 40.0');
+      }
+    });
+
+    it('lets a screen reader read the result label while it is no meter', async () => {
+      stubReducedMotion(true);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const { gauge, host, label, settle } = await measured((h) => h.min.set(40));
+      expect(gauge.getAttribute('role')).toBe('group');
+
+      host.result.set(21.5);
+      host.resultLabel.set('avg.');
+      await settle();
+      expect(gauge.getAttribute('role')).toBe('group');
+      expect(label().hasAttribute('aria-hidden')).toBe(false);
+      expect(reading(gauge)).toBe('avg. 21.5 tokens/s');
+    });
+
+    it('holds a result above max in aria-valuenow and says it as given', async () => {
+      stubReducedMotion(true);
+      const { gauge, host, figure, settle } = await measured((h) => h.digits.set(0));
+
+      host.result.set(75);
+      host.resultLabel.set('avg.');
+      await settle();
+      expect(gauge.getAttribute('aria-valuenow')).toBe('40');
+      expect(gauge.getAttribute('aria-valuetext')).toBe('75 tokens/s avg. of 40');
+      expect(figure()).toBe('75');
+    });
+
+    it('shows its end state at once under reduced motion, and starts from 0 with no value shown', async () => {
+      stubReducedMotion(true);
+      const show = vi.spyOn(FinishMotion.prototype, 'show');
+      const { gauge, host, figure, drain, settle } = await measured((h) => h.value.set(null));
+
+      host.result.set(21.5);
+      await settle();
+      expect(show.mock.calls[0][1]).toBe(0);
+      expect(figure()).toBe('21.5');
+      // thin-lap's rest: drained, the track thin, the result in its color.
+      expect(drain()).toBe('');
+      expect(gauge.querySelector('path.track')?.getAttribute('stroke-width')).toBe('3');
+      expect(gauge.hasAttribute('data-result-shown')).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('names its result color on the host, and the zone of the result rather than the value', async () => {
+      stubReducedMotion(true);
+      const { gauge, host, settle } = await measured((h) => {
+        h.zones.set({ warning: 20, danger: 30 });
+        h.value.set(35);
+      });
+      expect(gauge.getAttribute('data-result-color')).toBe('line');
+      expect(gauge.hasAttribute('data-result-zone')).toBe(false);
+
+      host.result.set(25);
+      await settle();
+      expect(gauge.getAttribute('data-result-zone')).toBe('warning');
+      expect(gauge.getAttribute('aria-valuetext')).toBe('25.0 tokens/s of 40.0, warning');
+      host.result.set(12);
+      await settle();
+      expect(gauge.hasAttribute('data-result-zone')).toBe(false);
+      expect(gauge.getAttribute('aria-valuetext')).toBe('12.0 tokens/s of 40.0');
+
+      host.resultColor.set('primary');
+      await settle();
+      expect(gauge.getAttribute('data-result-color')).toBe('primary');
+      host.resultColor.set(3);
+      await settle();
+      expect(gauge.getAttribute('data-result-color')).toBe('3');
+    });
+
+    it('colors the sweep, and the figure while the result shows, by tokens', () => {
+      const rule = (selector: string) =>
+        new RegExp(
+          `${selector.replace(/[[\]().']/g, '\\$&')}\\s*\\{[^}]*--gauge-result-color: var\\(([^)]*)\\)`,
+        );
+      const token = (selector: string) => rule(selector).exec(css)?.[1];
+
+      expect(token(":host([data-result-color='line'])")).toBe('--neat-line');
+      expect(token(":host([data-result-color='line'][data-result-zone='warning'])")).toBe(
+        '--neat-line-warning',
+      );
+      expect(token(":host([data-result-color='line'][data-result-zone='danger'])")).toBe(
+        '--neat-line-danger',
+      );
+      expect(token(":host([data-result-color='primary'])")).toBe('--primary');
+      for (const n of [1, 2, 3, 4, 5]) {
+        expect(token(`:host([data-result-color='${n}'])`)).toBe(`--neat-series-${n}`);
+      }
+      // Light series 6 to 8 are below 3:1 on the page: no result color.
+      for (const n of [6, 7, 8]) expect(css).not.toContain(`--neat-series-${n}`);
+      expect(css).toMatch(/\.sweep\s*\{[^}]*stroke: var\(--gauge-result-color\)/);
+      // The figure is large text; the label is small, so it stays muted, which reads at 4.5:1.
+      expect(css).toMatch(
+        /:host\(\[data-result-shown\]\) \.figure\s*\{[^}]*color: var\(--gauge-result-color\)/,
+      );
+      expect(css).toMatch(/\.result-label\s*\{[^}]*color: var\(--muted-foreground\)/);
+      expect(css).not.toMatch(/result-label[^{]*\{[^}]*--gauge-result-color/);
+    });
+
+    it('draws its strokes at widths the closing motion can change: attributes, not CSS', async () => {
+      const { gauge } = await measured();
+
+      expect(css).not.toContain('stroke-width');
+      for (const name of ['track', 'value', 'drain']) {
+        expect(gauge.querySelector(`path.${name}`)?.getAttribute('stroke-width'), name).toBe('14');
+      }
+      expect(gauge.querySelector('path.sweep')).not.toBeNull();
+      expect(css).toMatch(
+        /\.track,\s*\.value,\s*\.drain,\s*\.sweep\s*\{[^}]*stroke-linecap: round/,
+      );
+    });
+
+    it('stops its closing motion once destroyed mid-motion', async () => {
+      stubReducedMotion(false);
+      const destroy = vi.spyOn(FinishMotion.prototype, 'destroy');
+      const { fixture, gauge, host, settle } = await measured();
+      host.result.set(21.5);
+      await settle();
+      await vi.advanceTimersByTimeAsync(100);
+      const paths = [...gauge.querySelectorAll('path')];
+      const drawn = () => paths.map((path) => path.getAttribute('d'));
+      const before = drawn();
+
+      fixture.destroy();
+      expect(destroy).toHaveBeenCalledTimes(1);
+      // The motion was far from done, yet no frame draws any more.
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(drawn()).toEqual(before);
+    });
   });
 });

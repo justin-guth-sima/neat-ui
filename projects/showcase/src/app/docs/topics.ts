@@ -937,7 +937,13 @@ export const GROUPS: readonly TopicGroup[] = [
           {
             id: 'gauge',
             label: 'Gauge',
-            parts: ['NeatGauge', 'NeatGaugeZones'],
+            parts: [
+              'NeatGauge',
+              'NeatGaugeZones',
+              'NeatGaugeFinish',
+              'NEAT_GAUGE_FINISHES',
+              'NeatGaugeResultColor',
+            ],
             leads: ['NeatGauge'],
             load: async () => {
               const [api, examples] = await Promise.all([

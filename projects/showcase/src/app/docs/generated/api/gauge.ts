@@ -6,6 +6,55 @@ export const API: DocsEntry = {
   "import": "@sima/neat-ui/gauge",
   "parts": [
     {
+      "name": "NEAT_GAUGE_FINISHES",
+      "kind": "const",
+      "type": "readonly NeatGaugeFinish[]",
+      "doc": [
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "The names of the gauge's closing motions, from the quietest to the liveliest: "
+            },
+            {
+              "kind": "code",
+              "text": "settle"
+            },
+            {
+              "kind": "text",
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "thin"
+            },
+            {
+              "kind": "text",
+              "text": ", "
+            },
+            {
+              "kind": "code",
+              "text": "lap"
+            },
+            {
+              "kind": "text",
+              "text": " and "
+            },
+            {
+              "kind": "code",
+              "text": "thin-lap"
+            },
+            {
+              "kind": "text",
+              "text": ". For a control that lets a reader pick one."
+            }
+          ]
+        }
+      ],
+      "source": "projects/neat-ui/gauge/src/lib/finish.ts"
+    },
+    {
       "name": "NeatGauge",
       "kind": "component",
       "selector": "neat-gauge",
@@ -111,7 +160,15 @@ export const API: DocsEntry = {
             },
             {
               "kind": "text",
-              "text": ", and follow at once under reduced motion. The value arc holds a value outside the range to it; the figure and the words say the value itself. With no value, or one that is no finite number, there is no value arc and the figure says \"–\". A range with "
+              "text": ", and follow at once under reduced motion. A first value, and one after none, sweeps up from "
+            },
+            {
+              "kind": "code",
+              "text": "min"
+            },
+            {
+              "kind": "text",
+              "text": ", as a dial does. The value arc holds a value outside the range to it; the figure and the words say the value itself. With no value, or one that is no finite number, there is no value arc and the figure says \"–\". A range with "
             },
             {
               "kind": "code",
@@ -136,6 +193,93 @@ export const API: DocsEntry = {
           "spans": [
             {
               "kind": "text",
+              "text": "A gauge that measures something with an end, such as a reply's speed, shows its result: set "
+            },
+            {
+              "kind": "code",
+              "text": "result"
+            },
+            {
+              "kind": "text",
+              "text": " once the measurement ends, and the gauge's result phase begins. The value arc drains to "
+            },
+            {
+              "kind": "code",
+              "text": "min"
+            },
+            {
+              "kind": "text",
+              "text": " from where it stood, the figure eases to the result, "
+            },
+            {
+              "kind": "code",
+              "text": "resultLabel"
+            },
+            {
+              "kind": "text",
+              "text": " (\"avg.\") appears above it, and a closing motion, "
+            },
+            {
+              "kind": "code",
+              "text": "finish"
+            },
+            {
+              "kind": "text",
+              "text": ", marks it: "
+            },
+            {
+              "kind": "code",
+              "text": "thin-lap"
+            },
+            {
+              "kind": "text",
+              "text": " by default, one of "
+            },
+            {
+              "kind": "ref",
+              "text": "NEAT_GAUGE_FINISHES",
+              "name": "NEAT_GAUGE_FINISHES"
+            },
+            {
+              "kind": "text",
+              "text": ". Some motions send a sweep round the gauge track and show the figure in "
+            },
+            {
+              "kind": "code",
+              "text": "resultColor"
+            },
+            {
+              "kind": "text",
+              "text": ". "
+            },
+            {
+              "kind": "code",
+              "text": "value"
+            },
+            {
+              "kind": "text",
+              "text": " moves nothing while the result shows; "
+            },
+            {
+              "kind": "code",
+              "text": "result"
+            },
+            {
+              "kind": "text",
+              "text": " back to null measures again. Under reduced motion the result shows its end state at once."
+            }
+          ]
+        },
+        {
+          "kind": "code",
+          "language": "html",
+          "code": "<neat-gauge label=\"Reply speed\" [value]=\"speed()\" [result]=\"average()\" resultLabel=\"avg.\"\n  [max]=\"40\" unit=\"tokens/s\" [digits]=\"1\" />"
+        },
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
               "text": "The host is a "
             },
             {
@@ -152,7 +296,7 @@ export const API: DocsEntry = {
             },
             {
               "kind": "text",
-              "text": ", with the range, the value held to it, and the value in words: \"42 tokens/s of 60\", with \", warning\" or \", danger\" while the value is in a zone. The range's ends, there and below the track, take the figure's "
+              "text": ", with the range, the value held to it, and the value in words: \"42 tokens/s of 60\", with \", warning\" or \", danger\" while the value is in a zone. While the result shows, the meter's value is the result, with the label after the unit: \"21.5 tokens/s avg. of 40\", and the zone the result is in. The range's ends, there and below the track, take the figure's "
             },
             {
               "kind": "code",
@@ -400,6 +544,259 @@ export const API: DocsEntry = {
                   "text": " name, or a function where none fits."
                 }
               ]
+            }
+          ]
+        },
+        {
+          "name": "result",
+          "type": "number | null",
+          "default": "null",
+          "doc": [
+            {
+              "kind": "paragraph",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "The result of a measurement, which ends it: null (the default) while the gauge measures."
+                }
+              ]
+            },
+            {
+              "kind": "paragraph",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "While it is a finite number the gauge is in its result phase: the value arc drains to "
+                },
+                {
+                  "kind": "code",
+                  "text": "min"
+                },
+                {
+                  "kind": "text",
+                  "text": ", the figure eases to the result, "
+                },
+                {
+                  "kind": "code",
+                  "text": "resultLabel"
+                },
+                {
+                  "kind": "text",
+                  "text": " shows above it and the "
+                },
+                {
+                  "kind": "code",
+                  "text": "finish"
+                },
+                {
+                  "kind": "text",
+                  "text": " motion closes it. "
+                },
+                {
+                  "kind": "code",
+                  "text": "value"
+                },
+                {
+                  "kind": "text",
+                  "text": " then moves nothing. A new result plays the motion again from what shows; null (or a number that is not finite) measures again, the arc following "
+                },
+                {
+                  "kind": "code",
+                  "text": "value"
+                },
+                {
+                  "kind": "text",
+                  "text": "."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "finish",
+          "type": "NeatGaugeFinish",
+          "default": "'thin-lap'",
+          "doc": [
+            {
+              "kind": "paragraph",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "The closing motion that marks the result, one of "
+                },
+                {
+                  "kind": "ref",
+                  "text": "NEAT_GAUGE_FINISHES",
+                  "name": "NEAT_GAUGE_FINISHES"
+                },
+                {
+                  "kind": "text",
+                  "text": "; read when a result comes, so a change applies to the next one."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "resultLabel",
+          "type": "string",
+          "default": "''",
+          "doc": [
+            {
+              "kind": "paragraph",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "The word above the figure while the result shows, and after the unit in the words: \"avg.\"."
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "resultColor",
+          "type": "NeatGaugeResultColor",
+          "default": "'line'",
+          "doc": [
+            {
+              "kind": "paragraph",
+              "spans": [
+                {
+                  "kind": "text",
+                  "text": "The color of the sweep, and of the figure while the result shows."
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "source": "projects/neat-ui/gauge/src/lib/gauge.ts"
+    },
+    {
+      "name": "NeatGaugeFinish",
+      "kind": "type",
+      "definition": "'settle' | 'thin' | 'lap' | 'thin-lap'",
+      "doc": [
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "How a gauge marks its result once the measurement ends. "
+            },
+            {
+              "kind": "code",
+              "text": "settle"
+            },
+            {
+              "kind": "text",
+              "text": " drains the arc and shows the label; "
+            },
+            {
+              "kind": "code",
+              "text": "thin"
+            },
+            {
+              "kind": "text",
+              "text": " also thins the track and enlarges the reading in the result color; "
+            },
+            {
+              "kind": "code",
+              "text": "lap"
+            },
+            {
+              "kind": "text",
+              "text": " drains the arc faster and sends one bright sweep round the track into the reading's pop; "
+            },
+            {
+              "kind": "code",
+              "text": "thin-lap"
+            },
+            {
+              "kind": "text",
+              "text": " thins the track while it does that."
+            }
+          ]
+        }
+      ],
+      "source": "projects/neat-ui/gauge/src/lib/finish.ts"
+    },
+    {
+      "name": "NeatGaugeResultColor",
+      "kind": "type",
+      "definition": "'line' | 'primary' | 1 | 2 | 3 | 4 | 5",
+      "doc": [
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "The color of a gauge's result: of the sweep, and of the figure while the result shows. "
+            },
+            {
+              "kind": "code",
+              "text": "line"
+            },
+            {
+              "kind": "text",
+              "text": " is the value arc's own, "
+            },
+            {
+              "kind": "code",
+              "text": "--neat-line"
+            },
+            {
+              "kind": "text",
+              "text": ", or with "
+            },
+            {
+              "kind": "code",
+              "text": "zones"
+            },
+            {
+              "kind": "text",
+              "text": " the color of the zone the result is in; "
+            },
+            {
+              "kind": "code",
+              "text": "primary"
+            },
+            {
+              "kind": "text",
+              "text": " is "
+            },
+            {
+              "kind": "code",
+              "text": "--primary"
+            },
+            {
+              "kind": "text",
+              "text": "; a number is that series' color, "
+            },
+            {
+              "kind": "code",
+              "text": "--neat-series-1"
+            },
+            {
+              "kind": "text",
+              "text": " to "
+            },
+            {
+              "kind": "code",
+              "text": "--neat-series-5"
+            },
+            {
+              "kind": "text",
+              "text": "."
+            }
+          ]
+        },
+        {
+          "kind": "paragraph",
+          "spans": [
+            {
+              "kind": "text",
+              "text": "Each is held to 3:1 on the page, a card and the gauge track: the sweep is a graphic, and the figure is large text once the gauge is about 140 px wide, where its size reaches 24 px. The result's label is small text, so it stays muted. Series 6 to 8 are left out: in the light scheme they are below 3:1 on the page."
             }
           ]
         }

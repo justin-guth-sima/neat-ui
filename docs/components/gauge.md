@@ -18,7 +18,7 @@ A live value within a range, drawn as a ¾ arc: tokens per second, a frame rate,
 </picture>
 
 ```ts
-import { NeatGauge } from '@sima/neat-ui/gauge';
+import { NeatGauge, NEAT_GAUGE_FINISHES } from '@sima/neat-ui/gauge';
 ```
 
 ## Examples
@@ -201,9 +201,16 @@ Component from `@sima/neat-ui/gauge`, selector `neat-gauge`.
 
 The gauge track, thick and round-capped, turns from the bottom left clockwise to the bottom right, and the value arc covers it from the start to the value. The figure and its unit stand inside, and `min` and `max` below the track's ends. With `zones`, the value arc takes the color of the zone it has reached: the threshold lines' colors (`--neat-line-warning`, then `--neat-line-danger`) from where each zone starts, `--neat-line` below. The thresholds are not drawn ahead of the value. The color follows the arc as it eases, turning where its end crosses a threshold, while the words say the new value's zone at once; once the arc has settled, its color and the words name the same zone, also for a value past `max`.
 
-The value arc and the figure move to a new value with [`neatEased`](../components/motion.md#neateased), by `easing`, and follow at once under reduced motion. The value arc holds a value outside the range to it; the figure and the words say the value itself. With no value, or one that is no finite number, there is no value arc and the figure says "–". A range with `min` not below `max` draws no value arc, and says so once in dev mode.
+The value arc and the figure move to a new value with [`neatEased`](../components/motion.md#neateased), by `easing`, and follow at once under reduced motion. A first value, and one after none, sweeps up from `min`, as a dial does. The value arc holds a value outside the range to it; the figure and the words say the value itself. With no value, or one that is no finite number, there is no value arc and the figure says "–". A range with `min` not below `max` draws no value arc, and says so once in dev mode.
 
-The host is a `meter` named by `label`, with the range, the value held to it, and the value in words: "42 tokens/s of 60", with ", warning" or ", danger" while the value is in a zone. The range's ends, there and below the track, take the figure's `digits`. A meter must have a value (ARIA 1.2 requires `aria-valuenow`), so while there is no value to show (none, one that is no finite number, or a range that is none) the host is a `group` named by `label` instead, with no `aria-value*`. Its figure and unit are read as they show, and the range as the meter's words end, "– tokens/s of 60", while it has one. An end that is no finite number shows "–". `showLabel` also shows the label as a title above the gauge, for a gauge on its own. In a [`NeatChartCard`](../components/chart-card.md#neatchartcard) the card's heading says it, so the gauge takes the chart's place.
+A gauge that measures something with an end, such as a reply's speed, shows its result: set `result` once the measurement ends, and the gauge's result phase begins. The value arc drains to `min` from where it stood, the figure eases to the result, `resultLabel` ("avg.") appears above it, and a closing motion, `finish`, marks it: `thin-lap` by default, one of [`NEAT_GAUGE_FINISHES`](../components/gauge.md#neat_gauge_finishes). Some motions send a sweep round the gauge track and show the figure in `resultColor`. `value` moves nothing while the result shows; `result` back to null measures again. Under reduced motion the result shows its end state at once.
+
+```html
+<neat-gauge label="Reply speed" [value]="speed()" [result]="average()" resultLabel="avg."
+  [max]="40" unit="tokens/s" [digits]="1" />
+```
+
+The host is a `meter` named by `label`, with the range, the value held to it, and the value in words: "42 tokens/s of 60", with ", warning" or ", danger" while the value is in a zone. While the result shows, the meter's value is the result, with the label after the unit: "21.5 tokens/s avg. of 40", and the zone the result is in. The range's ends, there and below the track, take the figure's `digits`. A meter must have a value (ARIA 1.2 requires `aria-valuenow`), so while there is no value to show (none, one that is no finite number, or a range that is none) the host is a `group` named by `label` instead, with no `aria-value*`. Its figure and unit are read as they show, and the range as the meter's words end, "– tokens/s of 60", while it has one. An end that is no finite number shows "–". `showLabel` also shows the label as a title above the gauge, for a gauge on its own. In a [`NeatChartCard`](../components/chart-card.md#neatchartcard) the card's heading says it, so the gauge takes the chart's place.
 
 It fills the width it is given and keeps its proportions, the text growing with it (the unit and the range no smaller than `--neat-text-xs`). A row or a centered column gives it no width of its own, so give it one there.
 
@@ -247,6 +254,24 @@ A part of the kit's own: Spartan 1.8 has no gauge (brain's progress is a bar), a
 
   The curve the value arc and the figure move by: a [`NEAT_EASINGS`](../components/motion.md#neat_easings) name, or a function where none fits.
 
+- **`result`** `number | null`, default `null`
+
+  The result of a measurement, which ends it: null (the default) while the gauge measures.
+
+  While it is a finite number the gauge is in its result phase: the value arc drains to `min`, the figure eases to the result, `resultLabel` shows above it and the `finish` motion closes it. `value` then moves nothing. A new result plays the motion again from what shows; null (or a number that is not finite) measures again, the arc following `value`.
+
+- **`finish`** `NeatGaugeFinish`, default `'thin-lap'`
+
+  The closing motion that marks the result, one of [`NEAT_GAUGE_FINISHES`](../components/gauge.md#neat_gauge_finishes); read when a result comes, so a change applies to the next one.
+
+- **`resultLabel`** `string`, default `''`
+
+  The word above the figure while the result shows, and after the unit in the words: "avg.".
+
+- **`resultColor`** `NeatGaugeResultColor`, default `'line'`
+
+  The color of the sweep, and of the figure while the result shows.
+
 ### `NeatGaugeZones`
 
 Interface from `@sima/neat-ui/gauge`.
@@ -262,3 +287,35 @@ Where a gauge's zones start, each a value from which its zone runs up to `max`: 
 - **`danger`** `number`, optional
 
   The value from which the danger zone starts.
+
+### `NeatGaugeFinish`
+
+Type from `@sima/neat-ui/gauge`.
+
+How a gauge marks its result once the measurement ends. `settle` drains the arc and shows the label; `thin` also thins the track and enlarges the reading in the result color; `lap` drains the arc faster and sends one bright sweep round the track into the reading's pop; `thin-lap` thins the track while it does that.
+
+```ts
+type NeatGaugeFinish = 'settle' | 'thin' | 'lap' | 'thin-lap'
+```
+
+### `NEAT_GAUGE_FINISHES`
+
+Constant from `@sima/neat-ui/gauge`.
+
+The names of the gauge's closing motions, from the quietest to the liveliest: `settle`, `thin`, `lap` and `thin-lap`. For a control that lets a reader pick one.
+
+```ts
+const NEAT_GAUGE_FINISHES: readonly NeatGaugeFinish[]
+```
+
+### `NeatGaugeResultColor`
+
+Type from `@sima/neat-ui/gauge`.
+
+The color of a gauge's result: of the sweep, and of the figure while the result shows. `line` is the value arc's own, `--neat-line`, or with `zones` the color of the zone the result is in; `primary` is `--primary`; a number is that series' color, `--neat-series-1` to `--neat-series-5`.
+
+Each is held to 3:1 on the page, a card and the gauge track: the sweep is a graphic, and the figure is large text once the gauge is about 140 px wide, where its size reaches 24 px. The result's label is small text, so it stays muted. Series 6 to 8 are left out: in the light scheme they are below 3:1 on the page.
+
+```ts
+type NeatGaugeResultColor = 'line' | 'primary' | 1 | 2 | 3 | 4 | 5
+```

@@ -4,5 +4,6 @@
  * It imports the primary entry point by package name; the primary never imports it. Every export
  * added here is a promise to consumers.
  */
-export { NeatGauge } from './lib/gauge';
+export { NeatGauge, type NeatGaugeResultColor } from './lib/gauge';
+export { NEAT_GAUGE_FINISHES, type NeatGaugeFinish } from './lib/finish';
 export type { NeatGaugeZones } from './lib/zones';
