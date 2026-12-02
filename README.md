@@ -1,5 +1,9 @@
 # neat-ui
 
+> **This repository has moved.** neat-ui now lives at
+> [github.com/sima-neat/ui](https://github.com/sima-neat/ui) and is installed from npm as
+> `@sima-palette/ui` (from 0.49.0 on). This copy stays read-only, at 0.48.0, for its releases.
+
 The shared look and components of SiMa.ai's Neat apps, for Angular. Build your app from the kit's
 shell, controls, charts, diagrams, video tiles and bird's-eye view, and it looks and behaves like
 every other Neat app, in light and dark.
